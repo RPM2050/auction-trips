@@ -1,10 +1,10 @@
 # Road helper for Auction Trips (test copy). Copies public state road reports into roads.json on the "data" branch. It touches nothing else.
-# The timer is OFF. It only runs when someone presses "Run workflow". To turn the timer on, remove the # from the two schedule lines.
+# The timer is ON, about every 30 minutes. Rob approved it on December 31, 2026. To stop it: GitHub, Actions, Road helper, Disable workflow.
 name: Road helper
 on:
   workflow_dispatch:
-#  schedule:
-#    - cron: '11,41 * * * *'
+  schedule:
+    - cron: '11,41 * * * *'
 permissions:
   contents: write
 concurrency:
