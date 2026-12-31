@@ -59,6 +59,7 @@ const dist=(a,b)=>{const x=(b[1]-a[1])*Math.cos((a[0]+b[0])*Math.PI/360),y=b[0]-
 const geo=k=>PT[id+k]||(PT[id+k]=(()=>{const[w,n,span]=T.box,K=T.W/span,m=a=>Math.log(Math.tan(Math.PI/4+a*Math.PI/360))*180/Math.PI,N=m(n),p=T.routes[k].d.slice(1).split('L').map(q=>{const[x,y]=q.split(',').map(Number);return[(Math.atan(Math.exp((N-y/K)*Math.PI/180))*360/Math.PI)-90,x/K+w]}),c=[0];for(let i=1;i<p.length;i++)c.push(c[i-1]+dist(p[i-1],p[i]));return{p,c}})());
 const snap=(k,q)=>{const{p,c}=geo(k);let b=[1e9,0];for(let i=1;i<p.length;i++)for(let j=0;j<=10;j++){const f=j/10,z=[p[i-1][0]+f*(p[i][0]-p[i-1][0]),p[i-1][1]+f*(p[i][1]-p[i-1][1])],d=dist(z,q);if(d<b[0])b=[d,c[i-1]+f*(c[i]-c[i-1])]}return[b[0],b[1]/c.at(-1)*T.routes[k].mi]};
 const stops=k=>{const r=T.routes[k];return home?r.st.map(([q,m])=>[q,r.mi-m]).reverse():r.st};
+const RM={},roadc=k=>{const K=[id,k,home,F?.made||0,Math.floor(Date.now()/6e5)].join();return RM[K]||(RM[K]=road(k))};
 const trip=(k,dep,night)=>{const r=T.routes[k],fl=stops(k);let s0=0;if(here){const[o,m]=snap(k,here);if(o>15)return null;s0=home?r.mi-m:m}
 const mph=r.mi/r.hr,st=[];let add=0,sl=null,sm=0;
 for(const[q,m]of fl){if(m<s0-3&&q!==fl.at(-1)[0])continue;const h=Math.max(0,m-s0)/mph,t=dep+(h+Math.floor(h/3)*.5)*H+add;if(night&&q===r.sleep&&m>s0+60){sl=[q,t];sm=m;const z=lp(t,q);let n=ep(z.d,8,q);if(n<t+7*H)n=ep(lp(n+24*H,q).d,8,q);add+=n-t}st.push([q,t,risk(q,t),m])}
@@ -66,10 +67,10 @@ if(night&&!sl)return null;
 const now=Date.now();let R=st.map(([q,t,x])=>{const w=F?.wa?.passes[q];if(w&&t-now<4*H&&t>now-H&&!old(F.wa,3)){const z=rule(w);if(z)return z}return x});const known=R.every(x=>x!=null),slick=[];R=R.map((x,i)=>{if(x&&x<3&&!isPass(st[i][0])){slick.push(st[i][0]);return 0}return x||0});
 const end=st.at(-1)[1],max=Math.max(...R),sum=R.reduce((a,b)=>a+b,0),rush=st.filter(([q,t])=>PLACES[q].metro&&(z=>!/S/.test(z.w[0])&&((z.h>=6&&z.h<9)||(z.h>=15&&z.h<19)))(lp(t,q))).map(x=>x[0]);
 const dark=st.filter(([q,t])=>isPass(q)&&(z=>z.h<8||z.h>=16)(lp(t,q))).length,ref=T.to.k,n=t=>{const h=lp(t,ref).h;return h>=22||h<4},late=n(end)||n(dep)||(!sl&&end-dep>8*H&&lp(end,ref).d!==lp(dep,ref).d)||!!(sl&&n(sl[1]));
-const left=Math.round(r.mi-s0),dr=(r.mi-s0)/mph,b=sl?(r.mi-sm)/mph:0,a=dr-b,long=Math.max(a,b),rd=dep-now<NEAR?(here?road(k,st,s0):road(k)):null,fog=st.filter(([q,t])=>/freezing fog|dense fog/i.test(hrAt(q,t)?.[2]||'')).map(q=>q[0]),climbs=st.filter(q=>climb(q[0])).length,wind=st.map(([q,t])=>[q,hrAt(q,t)?.[3]||0]).filter(q=>q[1]>=30),blow=Math.max(0,...wind.map(q=>q[1]));
-return{k,dep,st,R,max,sum,known,end,sl,rush,dark,left,dr,a,b,slick,late,rd,fog,wind,
-S:max*100+sum*40+slick.length*10+dark*12+fog.length*15+climbs*5+(r.extra||0)+Math.max(0,long-8)*10+(late?1000:0)+(known?0:30)+(rd?(dep-now<6*H?[0,0,30,120,400]:[0,0,20,60,400])[rd.max]+(rd.t?0:40):0)+rush.length*6+wind.length*15+(blow>=45?120:0)+left/25,
-v:max>=2||late||(rd?.max>=3&&(dep-now<6*H||rd.max===4))||blow>=45?2:max===1||(rd&&(rd.max||!rd.t))||slick.length>2||fog.length||wind.length||long>10||!known?1:0}};
+const left=Math.round(r.mi-s0),dr=(r.mi-s0)/mph,b=sl?(r.mi-sm)/mph:0,a=dr-b,long=Math.max(a,b),rd=dep-now<NEAR?(here?road(k,st,s0):roadc(k)):null,later=!rd&&dep-now<72*H?roadc(k):null,fog=st.filter(([q,t])=>/freezing fog|dense fog/i.test(hrAt(q,t)?.[2]||'')).map(q=>q[0]),climbs=st.filter(q=>climb(q[0])).length,wind=st.map(([q,t])=>[q,hrAt(q,t)?.[3]||0]).filter(q=>q[1]>=30),blow=Math.max(0,...wind.map(q=>q[1]));
+return{k,dep,st,R,max,sum,known,end,sl,rush,dark,left,dr,a,b,slick,late,rd,later,fog,wind,
+S:max*100+sum*40+slick.length*10+dark*12+fog.length*15+climbs*5+(r.extra||0)+Math.max(0,long-8)*10+(late?1000:0)+(known?0:30)+(rd?(dep-now<6*H?[0,0,30,120,400]:[0,0,20,60,400])[rd.max]+(rd.t?0:40):0)+rush.length*6+(later?[0,0,8,30,100][later.max]:0)+wind.length*15+(blow>=45?120:0)+left/25,
+v:max>=2||late||(rd?.max>=3&&(dep-now<6*H||rd.max===4))||blow>=45?2:max===1||later?.max>=3||(rd&&(rd.max||!rd.t))||slick.length>2||fog.length||wind.length||long>10||!known?1:0}};
 const sorted=a=>a.sort((x,y)=>x.S-y.S||x.dep-y.dep);
 const good=()=>Object.keys(T.routes).filter(k=>T.routes[k].trailer);
 const hoursFor=d=>{const a=[];for(let h=4;h<=20;h++){const t=ep(d,h,A().k);if(t>Date.now())a.push([h,t])}return a};
@@ -108,6 +109,7 @@ const hrs=x=>Math.round(x)+(Math.round(x)===1?' hour':' hours'),auto=()=>!day&&!
 const reasons=z=>{const w=[],r=T.routes[z.k],oth=good().filter(k=>k!==z.k).map(k=>Z.find(q=>q.k===k&&(here||day==='now'||dayOf(q)===dayOf(z)))).filter(Boolean),worse=(r.trailer?oth:[]).filter(q=>q.max>z.max||(q.max===z.max&&q.sum>z.sum)),mt=z.st.filter(q=>climb(q[0]));
 if(!r.trailer)w.push('<b>Hard with a trailer in winter.</b> '+r.note);else if(!r.why&&r.extra)w.push(r.note);
 if(z.rd)w.push(z.rd.max>=3?`<b>The road is ${RL[z.rd.max].toLowerCase()} right now</b> near ${names(z.rd.bad)}. If it still says that when you leave, wait.`:z.rd.max?`<b>Slick spots right now</b> near ${names(z.rd.bad)}.`:z.rd.ok?'Roads are bare or wet right now where the states report them.':'<b>No current road report.</b> Dial 511 before you go.');
+if(z.later?.max>=2)w.push(`${z.later.max>=3?`<b>Today it&rsquo;s ${RL[z.later.max].toLowerCase()}</b>`:'<b>Today there are slick spots</b>'} near ${names(z.later.bad)}. That could change before you leave.`);
 if(z.late)w.push('<b>You&rsquo;d be driving late into the night.</b> Pick another day or time.');
 if(z.max>=2)w.push(`<b>Chains look ${z.max===2?'likely':'required, or it&rsquo;s closed,'}</b> at ${list(z.st.filter((_,i)=>z.R[i]>=2).map(q=>nm(q[0])))}.`);
 if(r.why&&r.trailer)w.push(r.why);
