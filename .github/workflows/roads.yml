@@ -18,3 +18,4 @@ jobs:
       - run: python3 helper/roads.py
         env:
           GH_TOKEN: ${{ github.token }}
+          IDAHO_KEY: ${{ secrets.IDAHO_KEY }}

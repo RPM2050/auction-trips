@@ -1,5 +1,5 @@
 """Road helper for Auction Trips (test copy).
-Copies Washington's pass reports and traffic alerts, and Montana's road reports, for our five routes into one small file, roads.json, on the "data" branch.
+Copies Washington's pass reports and traffic alerts, and Montana's road reports, and Idaho's road conditions, for our routes into one small file, roads.json, on the "data" branch.
 Each state is handled on its own: if one is down, its last good copy stays, with its own time, so the page can say how old it is."""
 import base64, html, json, os, re, sys, time, urllib.error, urllib.request
 from datetime import datetime, timezone
@@ -10,8 +10,12 @@ WA = os.environ.get('WA_BASE', 'https://data.wsdot.wa.gov/mobile')
 MT = os.environ.get('MT_BASE', 'https://mt.cdn.iteris-atis.com')
 PASSES = {11: 'snoqualmie', 'White': 'white', 'Manastash': 'manastash', 'Blewett': 'blewett'}
 # Washington highways on our routes, with the mileposts we drive.
-ROADS = {'090': (18, 300), '018': (0, 28), '005': (0, 143), '012': (66, 205), '082': (0, 133), '395': (0, 100)}
-STRETCH = {'10443': 'Lookout Pass', '10444': 'Saltese and De Borgia', '10445': 'St. Regis', '10446': 'Superior', '10447': 'Tarkio', '10448': 'Alberton', '10449': 'Huson and Frenchtown', '10450': 'Missoula', '11502': 'US 93, Lolo to Missoula', '10851': 'US 93, Florence', '10703': 'US 12, Lolo Pass', '10704': 'US 12, Lolo Hot Springs', '10707': 'US 12, near Lolo', '10527': 'Highway 200, Heron', '10529': 'Highway 200, Trout Creek', '10533': 'Highway 200, Thompson Falls', '10535': 'Highway 200, Plains', '10538': 'Highway 200, Paradise', '10542': 'Highway 200, Ravalli'}
+ROADS = {'090': (18, 300), '018': (0, 28), '005': (0, 143), '012': (66, 434), '014': (0, 20), '082': (0, 133), '395': (0, 100)}
+ID = os.environ.get('ID_BASE', 'https://511.idaho.gov/api')
+# Idaho highways on our routes.
+IDROADS = {'I90', 'I84', 'I86', 'I15', 'US93', 'US95', 'US12', 'US26', 'US20', 'ID28', 'SH28', 'ID13', 'SH13'}
+STRETCH = {'10443': 'Lookout Pass', '10444': 'Saltese and De Borgia', '10445': 'St. Regis', '10446': 'Superior', '10447': 'Tarkio', '10448': 'Alberton', '10449': 'Huson and Frenchtown', '10450': 'Missoula', '11502': 'US 93, Lolo to Missoula', '10851': 'US 93, Florence', '10703': 'US 12, Lolo Pass', '10704': 'US 12, Lolo Hot Springs', '10707': 'US 12, near Lolo', '10527': 'Highway 200, Heron', '10529': 'Highway 200, Trout Creek', '10533': 'Highway 200, Thompson Falls', '10535': 'Highway 200, Plains', '10538': 'Highway 200, Paradise', '10542': 'Highway 200, Ravalli',
+           '10451': 'I-90, Clinton', '10452': 'I-90, Rock Creek', '10453': 'I-90, Bearmouth', '10454': 'I-90, Drummond to Garrison', '10455': 'I-90, Garrison', '10456': 'I-90, Deer Lodge', '10457': 'I-90, Warm Springs', '10458': 'I-90, west of Butte', '10421': 'I-90, Butte', '10459': 'I-90, Homestake Pass', '10460': 'I-90, Whitehall', '10461': 'I-90, Cardwell', '10462': 'I-90, Three Forks', '10463': 'I-90, Manhattan', '10464': 'I-90, Manhattan to Belgrade', '10465': 'I-90, Belgrade to Bozeman', '10466': 'I-90, Bozeman', '10467': 'I-90, Bear Canyon', '10468': 'I-90, Bozeman Pass', '10469': 'I-90, west of Livingston', '10470': 'I-90, Livingston', '10471': 'I-90, east of Livingston', '10472': 'I-90, Springdale to Big Timber', '10473': 'I-90, Greycliff', '10474': 'I-90, Reed Point to Columbus', '10475': 'I-90, east of Columbus', '10476': 'I-90, Laurel', '10477': 'I-90, Billings', '10420': 'I-15, Divide', '10419': 'I-15, north of Dillon', '10418': 'I-15, south of Dillon', '10416': 'I-15, Lima to Monida', '10415': 'I-15, Monida Pass', '10674': 'US 93, Stevensville', '10848': 'US 93, Victor', '10844': 'US 93, south of Hamilton', '10842': 'US 93, Darby to Sula', '10840': 'US 93, Lost Trail Pass', '10701': 'US 12, Garrison to Avon', '10706': 'US 12, Avon to Elliston', '10709': 'US 12, MacDonald Pass', '10712': 'US 12, west of Helena', '10713': 'US 12, East Helena', '10714': 'US 12, north of Townsend', '10794': 'US 287, Townsend to Toston', '10796': 'US 287, Toston to Three Forks', '10702': 'US 12, east of Townsend', '10705': 'US 12, Deep Creek Canyon', '10708': 'US 12, near White Sulphur Springs', '10711': 'US 12, east of White Sulphur Springs', '10681': 'US 12, Checkerboard', '10715': 'US 12, west of Harlowton', '10574': 'US 12, east of Harlowton', '10575': 'US 12, Ryegate', '10576': 'US 12, Lavina', '10570': 'Highway 3, Lavina to Broadview', '10565': 'Highway 3, Broadview to Billings'}
 
 def get(url):
     for i in range(3):
@@ -58,17 +62,59 @@ def montana():
         total += 1
         if m[2] in STRETCH: found[m[2]] = m[1]
     if total < 300: raise ValueError('Only %d stretches in the Montana file' % total)
-    if len(found) < 14: raise ValueError('Only %d of our %d Montana stretches found' % (len(found), len(STRETCH)))
+    if len(found) < len(STRETCH) * .7: raise ValueError('Only %d of our %d Montana stretches found' % (len(found), len(STRETCH)))
     ev, raw = [], json.loads(get(MT + '/geojson/icons/metadata/icons.events.geojson')[0])
     for f in raw['features']:
         lon, lat = map(float, f['geometry']['coordinates'][:2]); p = f['properties']
-        if -116.1 < lon < -113.85 and 46.5 < lat < 48.2: ev.append([str(p.get('event_id')), plain(p.get('headline')) or 'Notice', plain(p.get('location_description')), plain(p.get('report')), int(p.get('last_update') or 0)])
+        if -116.1 < lon < -108.2 and 44.4 < lat < 48.2: ev.append([str(p.get('event_id')), plain(p.get('headline')) or 'Notice', plain(p.get('location_description')), plain(p.get('report')), int(p.get('last_update') or 0), round(lat, 3), round(lon, 3)])
     return {'roads': [[STRETCH[k], found[k]] for k in STRETCH if k in found], 'events': ev}
+
+def points(lines):
+    """Up to nine spots along an encoded road line, so the page can tell which route it is on."""
+    out = []
+    for s in [lines] if isinstance(lines, str) else lines or []:
+        i = la = lo = 0
+        while i < len(s):
+            v = []
+            for _ in (0, 1):
+                sh = r = 0
+                while True:
+                    b = ord(s[i]) - 63; i += 1; r |= (b & 31) << sh; sh += 5
+                    if b < 32: break
+                v.append(~(r >> 1) if r & 1 else r >> 1)
+            la += v[0]; lo += v[1]; out.append([round(la / 1e5, 3), round(lo / 1e5, 3)])
+    n = len(out)
+    return [out[round(k * (n - 1) / 8)] for k in range(9)] if n > 9 else out
+
+def idaho():
+    key = os.environ.get('IDAHO_KEY', '').strip()
+    if not key: raise ValueError('no IDAHO_KEY saved yet')
+    def ask(path):
+        try: d = json.loads(get('%s/%s?key=%s&format=json' % (ID, path, key))[0])
+        except urllib.error.HTTPError as e: raise ValueError('Idaho answered %s for %s' % (e.code, path)) from None
+        except Exception as e: raise ValueError('Idaho %s: %s' % (path, type(e).__name__)) from None
+        if not isinstance(d, list): raise ValueError('Idaho sent something unexpected for ' + path)
+        return d
+    ours = lambda n: any(x in IDROADS for x in re.split(r'[/,& ]+', re.sub(r'(?<=[A-Z])[- ](?=\d)', '', n or '')))
+    f = lambda x, *names: next((x[n] for n in names if x.get(n) not in (None, '')), None)
+    rows = []
+    for x in ask('v3/get/winterroads'):
+        name = f(x, 'RoadwayName') or ''
+        try: pts = points(x.get('EncodedPolyline'))
+        except Exception: continue
+        if not ours(name) or not pts: continue
+        rows.append([x.get('Id'), name, plain(f(x, 'LocationDescription'), 160), plain(f(x, 'Overall Status', 'OverallStatus', 'PrimaryCondition')), plain(', '.join(str(z) for z in (f(x, 'Weather Conditions', 'WeatherConditions'), f(x, 'Special Conditions', 'SpecialConditions')) if z)), int(x.get('LastUpdated') or 0), pts])
+    if not rows: raise ValueError('No Idaho roads came back')
+    ev, now = [], time.time()
+    for x in ask('v2/get/event'):
+        if not ours(x.get('RoadwayName')) or not x.get('Latitude') or (x.get('PlannedEndDate') and x['PlannedEndDate'] < now): continue
+        ev.append([x.get('ID'), x.get('RoadwayName'), x.get('EventType') or '', plain(x.get('Description'), 900), int(x.get('LastUpdated') or 0), int(x.get('StartDate') or 0), int(x.get('PlannedEndDate') or 0), round(x['Latitude'], 3), round(x['Longitude'], 3), bool(x.get('IsFullClosure'))])
+    return {'roads': rows, 'events': ev}
 
 def build(old):
     """Never raises. A state that fails keeps its old copy and old time."""
     d, bad = {'made': int(time.time())}, []
-    for k, f in (('wa', washington), ('mt', montana)):
+    for k, f in (('wa', washington), ('mt', montana), ('id', idaho)):
         try: d[k] = {'got': int(time.time()), **f()}
         except Exception as e: bad.append('%s: %s' % (k, e)); d[k] = old.get(k)
     return d, bad
@@ -89,7 +135,7 @@ if __name__ == '__main__':
     d, bad = build(old)
     for b in bad: print('::warning::Kept the last good copy. ' + b)
     text = json.dumps(d, ensure_ascii=False, separators=(',', ':'))
-    if len(bad) == 2: sys.exit('Both states failed, so nothing was changed.')
+    if len(bad) == 3: sys.exit('Every state failed, so nothing was changed.')
     if out: open(out, 'w').write(text)
     else: api('PUT', 'contents/roads.json', {'message': 'Road reports', 'branch': 'data', 'content': base64.b64encode(text.encode()).decode(), **({'sha': sha} if sha else {})})
-    print(len((d['wa'] or {}).get('alerts', [])), 'Washington alerts,', len((d['mt'] or {}).get('roads', [])), 'Montana stretches')
+    print(len((d['wa'] or {}).get('alerts', [])), 'Washington alerts,', len((d['mt'] or {}).get('roads', [])), 'Montana stretches,', len((d['id'] or {}).get('roads', [])), 'Idaho stretches')
