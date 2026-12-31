@@ -6,7 +6,7 @@ Test copy. A phone-friendly page for planning auction drives with a trailer: saf
 - `app.js` – how it works, shared by every trip
 - `trips/places.js` – stops and cameras shared by every trip
 - `trips/<city>.js` – one file per destination: its routes, map lines and links
-- `helper/roads.py` – copies Washington, Montana and Idaho road reports to the `data` branch. Idaho needs the repository secret `IDAHO_KEY`
+- `helper/roads.py` – copies Washington, Montana, Idaho, Oregon and Utah road reports to the `data` branch. It needs the repository secrets `IDAHO_KEY`, `OREGON_KEY` and `UTAH_KEY`
 
 ## Adding a city
 
