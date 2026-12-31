@@ -1,5 +1,5 @@
 // Keeps a copy of the app so it still opens with no signal. Always tries the network first, so updates come through.
-const C='auction-trips-1';
+const C='auction-trips-2';
 self.addEventListener('install',()=>self.skipWaiting());
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n.startsWith('auction-trips-')&&n!==C).map(n=>caches.delete(n)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{const u=new URL(e.request.url);if(e.request.method!=='GET'||u.origin!==location.origin)return;
