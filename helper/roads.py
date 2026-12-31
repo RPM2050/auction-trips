@@ -39,7 +39,7 @@ def washington():
         for want, key in PASSES.items():
             if p['MountainPassId'] == want or (isinstance(want, str) and p['MountainPassName'].startswith(want)):
                 t = datetime(*p['DateUpdated'][:5], tzinfo=ZoneInfo('America/Los_Angeles'))
-                out[key] = {'t': int(t.timestamp()), 'temp': p.get('TemperatureInFahrenheit'), 'road': plain(p.get('RoadCondition')), 'sky': plain(p.get('WeatherCondition')),
+                out[key] = {'t': int(t.timestamp()), 'temp': p.get('TemperatureInFahrenheit'), 'elev': p.get('ElevationInFeet'), 'road': plain(p.get('RoadCondition')), 'sky': plain(p.get('WeatherCondition')),
                             'rules': [[p[k]['TravelDirection'], plain(p[k]['RestrictionText'])] for k in ('RestrictionOne', 'RestrictionTwo') if p.get(k)]}
     if 'snoqualmie' not in out or 'white' not in out: raise ValueError('Snoqualmie or White Pass is missing')
     raw, _ = get(WA + '/HighwayAlerts.js'); items = json.loads(raw)['alerts']['items']
@@ -109,7 +109,12 @@ def idaho():
     for x in ask('v2/get/event'):
         if not ours(x.get('RoadwayName')) or not x.get('Latitude') or (x.get('PlannedEndDate') and x['PlannedEndDate'] < now): continue
         ev.append([x.get('ID'), x.get('RoadwayName'), x.get('EventType') or '', plain(x.get('Description'), 900), int(x.get('LastUpdated') or 0), int(x.get('StartDate') or 0), int(x.get('PlannedEndDate') or 0), round(x['Latitude'], 3), round(x['Longitude'], 3), bool(x.get('IsFullClosure'))])
-    return {'roads': rows, 'events': ev}
+    ps = []
+    try:
+        for x in ask('v2/get/mountainpasses'):
+            if x.get('Latitude') and x.get('Name'): ps.append([plain(x['Name'], 60), round(x['Latitude'], 3), round(x['Longitude'], 3), x.get('MaxElevation'), x.get('MaxGradePercentage')])
+    except Exception as e: print('::warning::Idaho passes: %s' % e)
+    return {'roads': rows, 'events': ev, 'passes': ps}
 
 def build(old):
     """Never raises. A state that fails keeps its old copy and old time."""

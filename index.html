@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Auction Trips</title><link rel="icon" type="image/png" href="favicon.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#1b2e25"><meta name="apple-mobile-web-app-title" content="Auction Trips"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; manifest-src 'self'; img-src 'self' data: https://images.wsdot.wa.gov https://511.idaho.gov https://tripcheck.com https://mt.cdn.iteris-atis.com https://udottraffic.utah.gov; connect-src https://api.weather.gov https://raw.githubusercontent.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; manifest-src 'self'; img-src 'self' data: https://images.wsdot.wa.gov https://511.idaho.gov https://tripcheck.com https://mt.cdn.iteris-atis.com https://udottraffic.utah.gov; worker-src 'self'; connect-src https://api.weather.gov https://raw.githubusercontent.com; base-uri 'none'; form-action 'none'">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Inter:wght@400;600&display=swap">
 <style>
 :root{color-scheme:light;--g:#263d32;--d:#1b2e25;--i:#f8f4ea;--gold:#d8bd8a;--s:#c9d6d3;--r:#a63d1f;--ok:#cfe0c8;--mid:#f0cf7e;--ln:#1b2e2530}
@@ -21,6 +21,7 @@ header{background:var(--d);color:var(--i);padding:14px 0 20px}.br{display:flex;g
 /* answer */
 #ans{background:var(--g);color:var(--i);border-radius:18px;padding:20px}#ans .big{font:600 40px/1.02 "Cormorant Garamond",Georgia,serif;margin:10px 0 2px}#ans dl{display:grid;grid-template-columns:auto 1fr;gap:0;margin:14px 0 16px}#ans dt,#ans dd{padding:9px 0;border-top:1px solid #f8f4ea35}#ans dt{padding-right:18px;color:var(--gold);font-weight:600}#ans dd{font-weight:600}#ans .b{width:100%}#ans p+.b,#ans .b+.b,#ans .b~.b{margin-top:12px}
 .dot{list-style:disc;padding-left:20px}.dot li{margin-top:7px}.dot li::marker{color:var(--r)}
+details.fold>summary{cursor:pointer;font-weight:600;text-decoration:underline;text-underline-offset:4px;padding:11px 0;min-height:48px}
 /* rows: every list in the app */
 .rows{margin-top:12px}.r{display:grid;grid-template-columns:80px minmax(0,1fr) 14px;gap:12px;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--ln);padding:13px 0;min-height:56px;align-items:start}.rows>:first-child .r,.rows>.r:first-child{border-top:0}.r>b{font-size:16px;line-height:1.35;padding-top:1px}.r strong{display:block;font-size:18px;line-height:1.35}.r .t{margin-top:4px}.r::after{content:"";width:9px;height:9px;border:solid var(--g);border-width:2px 2px 0 0;transform:rotate(45deg);align-self:center}.r.full{grid-template-columns:minmax(0,1fr) 14px}.r.no::after{border:0}.r span{display:block}.r .t{display:inline-block}.r[aria-pressed=true]{background:var(--s);margin:0 -12px;padding-inline:12px;width:calc(100% + 24px);border-radius:12px;border-color:transparent}
 .via{display:grid;grid-template-columns:80px 1fr;gap:12px;font-size:15px;font-weight:600;color:#4b5c50;padding:0 0 10px}.via span{border-left:3px solid var(--gold);padding-left:10px}.steps .r{border-top:0}
@@ -41,12 +42,12 @@ nav{position:fixed;inset:auto 0 0;z-index:5;background:var(--d);color:var(--i);d
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 </style></head><body>
 <header><div class="w"><div class="br"><img src="icon-192.png" alt="" width="34" height="34">Auction Trips<span>Test copy</span></div><h1 class="vh" id="h1">Auction Trips</h1>
-<div class="form" id="form"><label class="full">Trip<select id="f-trip"></select></label><label id="l-by">Be there by 8 AM<select id="f-by"></select></label><label id="l-day">Leave<select id="f-day"></select></label><label id="l-hr">Time<select id="f-hr"></select></label><label id="l-rt">Route<select id="f-rt"></select></label></div>
+<div class="form" id="form"><label class="full">Trip<select id="f-trip"></select></label><label id="l-by">Be there by<select id="f-by"></select></label><label id="l-bh">What time<select id="f-bh"></select></label><label id="l-day">Leave<select id="f-day"></select></label><label id="l-hr">Time<select id="f-hr"></select></label><label id="l-rt">Route<select id="f-rt"></select></label></div>
 <p id="loc" role="status" class="sm" style="margin-top:8px" hidden></p></div></header>
 <main>
 <div id="v-drive">
 <section style="padding-top:20px"><div class="w"><div id="ans" aria-live="polite">Loading the forecast.</div></div></section>
-<section id="s-why"><div class="w"><h2>Why this way</h2><ul class="dot" id="why" style="margin-top:8px"></ul></div></section>
+<section id="s-why"><div class="w"><h2>Why this way</h2><ul class="dot" id="why" style="margin-top:8px"></ul><details class="fold" style="margin-top:16px"><summary>What this is based on</summary><div id="basis" style="margin-top:10px"></div></details></div></section>
 <section id="s-steps"><div class="w"><h2>Where you&rsquo;re going</h2><p class="sm lead">Tap a place for its cameras, road and forecast.</p><div class="rows steps" id="steps"></div></div></section>
 <section><div class="w"><h2>On the map</h2><svg id="map" role="img" aria-label="Map of the route"></svg><p class="key" id="key"></p></div></section>
 <section id="s-days"><div class="w"><h2>Leave another day</h2><div class="rows" id="days"></div></div></section>
@@ -54,7 +55,7 @@ nav{position:fixed;inset:auto 0 0;z-index:5;background:var(--d);color:var(--i);d
 </div>
 <div id="v-roads" hidden>
 <section><div class="w"><h2>Roads right now</h2><p id="rs" role="status" class="sm lead"></p><div class="rows" id="passes"></div></div></section>
-<section id="s-win"><div class="w"><h2>Best time to cross</h2><p class="key"><span class="t" style="background:#6f9c7b">Low chain chance</span><span class="t v1">Possible</span><span class="t v2">Likely</span></p><div id="win"></div></div></section>
+<section id="s-win"><div class="w"><h2>Best time to cross</h2><p class="sm lead">Chain chance is our estimate from the forecast, not a state rule.</p><p class="key"><span class="t" style="background:#6f9c7b">Low chain chance</span><span class="t v1">Possible</span><span class="t v2">Likely</span></p><div id="win"></div></div></section>
 <section><div class="w"><h2>Official reports</h2><p class="lead" id="miss"></p><div class="links" id="off"></div></div></section>
 </div>
 <div id="v-cameras" hidden><section><div class="w"><h2>Cameras, in driving order</h2><p class="sm lead">Tap one to see it full size. After dark, many go black.</p><p style="margin-top:12px"><button class="b" id="rf" type="button">Refresh pictures</button></p><div id="cams"></div></div></section></div>
@@ -65,14 +66,14 @@ nav{position:fixed;inset:auto 0 0;z-index:5;background:var(--d);color:var(--i);d
 <dialog id="cam" aria-labelledby="camt"><div class="top"><div class="w"><h2 id="camt"></h2><button class="b gold" type="button" data-x>Close</button></div></div><div class="pic"><img id="cami" alt=""><p id="camp" role="status"></p></div><div class="bot"><button class="b" id="camr" type="button">Refresh picture</button></div></dialog>
 <script>const TRIPS={};</script>
 <!-- Destinations. To add a city, add its file here. Nothing else in this page changes. -->
-<script src="trips/places.js?v=3"></script>
-<script src="trips/chehalis.js?v=3"></script>
-<script src="trips/washougal.js?v=3"></script>
-<script src="trips/thedalles.js?v=3"></script>
-<script src="trips/homedale.js?v=3"></script>
-<script src="trips/jerome.js?v=3"></script>
-<script src="trips/lakepoint.js?v=3"></script>
-<script src="trips/belgrade.js?v=3"></script>
-<script src="trips/billings.js?v=3"></script>
-<script src="app.js?v=3"></script>
+<script src="trips/places.js?v=4"></script>
+<script src="trips/chehalis.js?v=4"></script>
+<script src="trips/washougal.js?v=4"></script>
+<script src="trips/thedalles.js?v=4"></script>
+<script src="trips/homedale.js?v=4"></script>
+<script src="trips/jerome.js?v=4"></script>
+<script src="trips/lakepoint.js?v=4"></script>
+<script src="trips/belgrade.js?v=4"></script>
+<script src="trips/billings.js?v=4"></script>
+<script src="app.js?v=4"></script>
 </body></html>
