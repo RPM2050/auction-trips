@@ -103,7 +103,7 @@ def idaho():
         try: pts = points(x.get('EncodedPolyline'))
         except Exception: continue
         if not ours(name) or not pts: continue
-        rows.append([x.get('Id'), name, plain(f(x, 'LocationDescription'), 160), plain(f(x, 'Overall Status', 'OverallStatus', 'PrimaryCondition')), plain(', '.join(str(z) for z in (f(x, 'Weather Conditions', 'WeatherConditions'), f(x, 'Special Conditions', 'SpecialConditions')) if z)), int(x.get('LastUpdated') or 0), pts])
+        rows.append([x.get('Id'), name, plain(f(x, 'LocationDescription'), 160), plain(f(x, 'Overall Status', 'OverallStatus', 'PrimaryCondition')), plain(', '.join(str(q) for z in (f(x, 'Weather Conditions', 'WeatherConditions'), f(x, 'Special Conditions', 'SpecialConditions')) if z for q in (z if isinstance(z, list) else [z]))), int(x.get('LastUpdated') or 0), pts])
     if not rows: raise ValueError('No Idaho roads came back')
     ev, now = [], time.time()
     for x in ask('v2/get/event'):

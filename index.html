@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Auction Trips</title><link rel="icon" type="image/png" href="favicon.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#1b2e25"><meta name="apple-mobile-web-app-title" content="Auction Trips"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; manifest-src 'self'; img-src 'self' data: https://images.wsdot.wa.gov https://511.idaho.gov https://tripcheck.com; connect-src https://api.weather.gov https://raw.githubusercontent.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; manifest-src 'self'; img-src 'self' data: https://images.wsdot.wa.gov https://511.idaho.gov https://tripcheck.com https://mt.cdn.iteris-atis.com https://udottraffic.utah.gov; connect-src https://api.weather.gov https://raw.githubusercontent.com; base-uri 'none'; form-action 'none'">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Inter:wght@400;600&display=swap">
 <style>
 :root{color-scheme:light;--g:#263d32;--d:#1b2e25;--i:#f8f4ea;--gold:#d8bd8a;--s:#c9d6d3;--r:#a63d1f;--ok:#cfe0c8;--mid:#f0cf7e;--ln:#1b2e2530}
@@ -65,6 +65,14 @@ nav{position:fixed;inset:auto 0 0;z-index:5;background:var(--d);color:var(--i);d
 <dialog id="cam" aria-labelledby="camt"><div class="top"><div class="w"><h2 id="camt"></h2><button class="b gold" type="button" data-x>Close</button></div></div><div class="pic"><img id="cami" alt=""><p id="camp" role="status"></p></div><div class="bot"><button class="b" id="camr" type="button">Refresh picture</button></div></dialog>
 <script>const TRIPS={};</script>
 <!-- Destinations. To add a city, add its file here. Nothing else in this page changes. -->
-<script src="trips/chehalis.js?v=1"></script>
-<script src="app.js?v=1"></script>
+<script src="trips/places.js?v=2"></script>
+<script src="trips/chehalis.js?v=2"></script>
+<script src="trips/washougal.js?v=2"></script>
+<script src="trips/thedalles.js?v=2"></script>
+<script src="trips/homedale.js?v=2"></script>
+<script src="trips/jerome.js?v=2"></script>
+<script src="trips/lakepoint.js?v=2"></script>
+<script src="trips/belgrade.js?v=2"></script>
+<script src="trips/billings.js?v=2"></script>
+<script src="app.js?v=2"></script>
 </body></html>
