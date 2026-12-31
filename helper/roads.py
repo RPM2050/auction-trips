@@ -137,7 +137,15 @@ def oregon():
     words = lambda name, i, d: {str(x.get(i)): plain(x.get(d), 200) for x in many(m.get(name))}
     wx, rc = words('weather-condition-list', 'weather-id', 'weather-desc'), words('road-condition-list', 'road-cond-id', 'road-cond-desc')
     dr, cv = words('driving-restriction-list', 'restriction-id', 'restriction-desc'), words('commercial-vehicle-restriction-list', 'restriction-id', 'restriction-desc')
-    say = lambda table, v, i: ', '.join(dict.fromkeys(table.get(str(x.get(i)), '') for x in many(v) if x and table.get(str(x.get(i)))))
+    def say(table, v, i):
+        # An id with no matching words is kept as "code N", so nothing goes missing quietly.
+        out = []
+        for x in many(v):
+            for c in many(x.get(i) if isinstance(x, dict) else x):
+                c = str(c)[:-2] if str(c).endswith('.0') else str(c)
+                w = table.get(c, 'code ' + c)
+                if c != 'None' and w and w not in out: out.append(w)
+        return ', '.join(out)
     rows, now = [], time.time()
     for x in many(ask('RW/Reports?RouteId=I84,I82,I205').get('road-weather-reports')):
         loc = x.get('location') or {}; a, b = loc.get('start-location') or {}, loc.get('end-location') or {}
