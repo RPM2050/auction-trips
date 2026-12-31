@@ -45,7 +45,7 @@ def washington():
         mp = loc.get('MilePost')
         if r not in ROADS or not isinstance(mp, (int, float)) or not ROADS[r][0] <= mp <= ROADS[r][1]: continue
         if a.get('EventCategory') == 'Rest Area' or (ms(a.get('EndTime')) and ms(a.get('EndTime')) < now): continue
-        al.append([a['AlertID'], r, mp, a.get('Priority') or '', a.get('EventCategory') or '', plain(a.get('HeadlineDescription')), ms(a.get('LastUpdatedTime')), ms(a.get('StartTime'))])
+        al.append([a['AlertID'], r, mp, a.get('Priority') or '', a.get('EventCategory') or '', plain(a.get('HeadlineDescription'), 1500), ms(a.get('LastUpdatedTime')), ms(a.get('StartTime')), loc.get('Latitude'), loc.get('Longitude'), plain(a.get('ExtendedDescription'), 1200), ms(a.get('EndTime'))])
     return {'passes': out, 'alerts': sorted(al, key=lambda x: (['Highest', 'High', 'Moderate', 'Low'] + [x[3]]).index(x[3]))}
 
 def montana():
