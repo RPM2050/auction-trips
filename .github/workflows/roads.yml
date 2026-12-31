@@ -19,3 +19,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           IDAHO_KEY: ${{ secrets.IDAHO_KEY }}
+          OREGON_KEY: ${{ secrets.OREGON_KEY }}
+          UTAH_KEY: ${{ secrets.UTAH_KEY }}

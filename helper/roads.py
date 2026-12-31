@@ -17,10 +17,10 @@ IDROADS = {'I90', 'I84', 'I86', 'I15', 'US93', 'US95', 'US12', 'US26', 'US20', '
 STRETCH = {'10443': 'Lookout Pass', '10444': 'Saltese and De Borgia', '10445': 'St. Regis', '10446': 'Superior', '10447': 'Tarkio', '10448': 'Alberton', '10449': 'Huson and Frenchtown', '10450': 'Missoula', '11502': 'US 93, Lolo to Missoula', '10851': 'US 93, Florence', '10703': 'US 12, Lolo Pass', '10704': 'US 12, Lolo Hot Springs', '10707': 'US 12, near Lolo', '10527': 'Highway 200, Heron', '10529': 'Highway 200, Trout Creek', '10533': 'Highway 200, Thompson Falls', '10535': 'Highway 200, Plains', '10538': 'Highway 200, Paradise', '10542': 'Highway 200, Ravalli',
            '10451': 'I-90, Clinton', '10452': 'I-90, Rock Creek', '10453': 'I-90, Bearmouth', '10454': 'I-90, Drummond to Garrison', '10455': 'I-90, Garrison', '10456': 'I-90, Deer Lodge', '10457': 'I-90, Warm Springs', '10458': 'I-90, west of Butte', '10421': 'I-90, Butte', '10459': 'I-90, Homestake Pass', '10460': 'I-90, Whitehall', '10461': 'I-90, Cardwell', '10462': 'I-90, Three Forks', '10463': 'I-90, Manhattan', '10464': 'I-90, Manhattan to Belgrade', '10465': 'I-90, Belgrade to Bozeman', '10466': 'I-90, Bozeman', '10467': 'I-90, Bear Canyon', '10468': 'I-90, Bozeman Pass', '10469': 'I-90, west of Livingston', '10470': 'I-90, Livingston', '10471': 'I-90, east of Livingston', '10472': 'I-90, Springdale to Big Timber', '10473': 'I-90, Greycliff', '10474': 'I-90, Reed Point to Columbus', '10475': 'I-90, east of Columbus', '10476': 'I-90, Laurel', '10477': 'I-90, Billings', '10420': 'I-15, Divide', '10419': 'I-15, north of Dillon', '10418': 'I-15, south of Dillon', '10416': 'I-15, Lima to Monida', '10415': 'I-15, Monida Pass', '10674': 'US 93, Stevensville', '10848': 'US 93, Victor', '10844': 'US 93, south of Hamilton', '10842': 'US 93, Darby to Sula', '10840': 'US 93, Lost Trail Pass', '10701': 'US 12, Garrison to Avon', '10706': 'US 12, Avon to Elliston', '10709': 'US 12, MacDonald Pass', '10712': 'US 12, west of Helena', '10713': 'US 12, East Helena', '10714': 'US 12, north of Townsend', '10794': 'US 287, Townsend to Toston', '10796': 'US 287, Toston to Three Forks', '10702': 'US 12, east of Townsend', '10705': 'US 12, Deep Creek Canyon', '10708': 'US 12, near White Sulphur Springs', '10711': 'US 12, east of White Sulphur Springs', '10681': 'US 12, Checkerboard', '10715': 'US 12, west of Harlowton', '10574': 'US 12, east of Harlowton', '10575': 'US 12, Ryegate', '10576': 'US 12, Lavina', '10570': 'Highway 3, Lavina to Broadview', '10565': 'Highway 3, Broadview to Billings'}
 
-def get(url):
+def get(url, head=None):
     for i in range(3):
         try:
-            with urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': 'AuctionTrips-test/1.0 (github.com/RPM2050)'}), timeout=40) as r:
+            with urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': 'AuctionTrips-test/1.0 (github.com/RPM2050)', **(head or {})}), timeout=40) as r:
                 lm = r.headers.get('Last-Modified'); return r.read().decode('utf-8-sig'), parsedate_to_datetime(lm) if lm else None
         except Exception:
             if i == 2: raise
@@ -116,10 +116,75 @@ def idaho():
     except Exception as e: print('::warning::Idaho passes: %s' % e)
     return {'roads': rows, 'events': ev, 'passes': ps}
 
+OR = os.environ.get('OR_BASE', 'https://api.odot.state.or.us/tripcheck')
+UT = os.environ.get('UT_BASE', 'https://udottraffic.utah.gov/api')
+num = lambda v: float(v) if isinstance(v, (int, float)) or re.fullmatch(r'-?\d+(\.\d+)?', str(v or '')) else None
+
+def when(s):
+    try: t = datetime.fromisoformat(str(s).replace('Z', '+00:00'))
+    except ValueError: return 0
+    return int((t if t.tzinfo else t.replace(tzinfo=ZoneInfo('America/Los_Angeles'))).timestamp())
+
+def oregon():
+    key = os.environ.get('OREGON_KEY', '').strip()
+    if not key: raise ValueError('no OREGON_KEY saved yet')
+    def ask(path):
+        try: return json.loads(get('%s/%s' % (OR, path), {'Ocp-Apim-Subscription-Key': key, 'Accept': 'application/json'})[0])
+        except urllib.error.HTTPError as e: raise ValueError('Oregon answered %s for %s' % (e.code, path.split('?')[0])) from None
+        except Exception as e: raise ValueError('Oregon %s: %s' % (path.split('?')[0], type(e).__name__)) from None
+    many = lambda v: v if isinstance(v, list) else [v] if v else []
+    m = ask('RW/Metadata').get('road-weather-items') or {}
+    words = lambda name, i, d: {str(x.get(i)): plain(x.get(d), 200) for x in many(m.get(name))}
+    wx, rc = words('weather-condition-list', 'weather-id', 'weather-desc'), words('road-condition-list', 'road-cond-id', 'road-cond-desc')
+    dr, cv = words('driving-restriction-list', 'restriction-id', 'restriction-desc'), words('commercial-vehicle-restriction-list', 'restriction-id', 'restriction-desc')
+    say = lambda table, v, i: ', '.join(dict.fromkeys(table.get(str(x.get(i)), '') for x in many(v) if x and table.get(str(x.get(i)))))
+    rows, now = [], time.time()
+    for x in many(ask('RW/Reports?RouteId=I84,I82,I205').get('road-weather-reports')):
+        loc = x.get('location') or {}; a, b = loc.get('start-location') or {}, loc.get('end-location') or {}
+        p, q = (num(a.get('start-lat')), num(a.get('start-long'))), (num(b.get('end-lat')), num(b.get('end-long')))
+        ends = [z for z in (p, q) if z[0] and z[1]]
+        if not ends or (when(x.get('expiry-time')) and when(x['expiry-time']) < now): continue
+        if len(ends) == 2: ends = [(p[0] + (q[0] - p[0]) * k / 4, p[1] + (q[1] - p[1]) * k / 4) for k in range(5)]
+        rows.append([x.get('station-id'), re.sub(r'^I-?', 'I-', str(loc.get('route-id') or '')), plain(loc.get('location-name'), 160), say(rc, x.get('road-conditions'), 'road-cond-id'), say(wx, x.get('weather-conditions'), 'weather-id'), when(x.get('entry-time')), [[round(z[0], 3), round(z[1], 3)] for z in ends],
+                     say(dr, x.get('driving-restriction'), 'restriction-id'), say(cv, x.get('commercial-vehicle-restriction'), 'restriction-id'), plain(x.get('comments'), 400)])
+    if not rows: raise ValueError('No Oregon roads came back')
+    ev, d = [], ask('Incidents?RouteId=I84,I82,I205')
+    for x in many(d.get('incidents')) or many((d.get('response-groups') or {}).get('events')) :
+        loc = x.get('location') or {}; a = loc.get('start-location') or {}; la, lo = num(a.get('start-lat')), num(a.get('start-long'))
+        sc = (x.get('schedule') or {}).get('project-schedule') or {}
+        if not la or not lo or x.get('is-active') is False: continue
+        ev.append([x.get('incident-id'), re.sub(r'^I-?', 'I-', str(loc.get('route-id') or '')), plain(x.get('headline'), 120), plain(' '.join(filter(None, [loc.get('location-name'), x.get('impact-desc'), x.get('comments')])), 900), when(x.get('update-time')), when(sc.get('start-date-time')), when(sc.get('end-date-time')), round(la, 3), round(lo, 3), False])
+    return {'roads': rows, 'events': ev}
+
+def utah():
+    key = os.environ.get('UTAH_KEY', '').strip()
+    if not key: raise ValueError('no UTAH_KEY saved yet')
+    def ask(path):
+        try: d = json.loads(get('%s/%s?key=%s&format=json' % (UT, path, key))[0])
+        except urllib.error.HTTPError as e: raise ValueError('Utah answered %s for %s' % (e.code, path)) from None
+        except Exception as e: raise ValueError('Utah %s: %s' % (path, type(e).__name__)) from None
+        if not isinstance(d, list): raise ValueError('Utah sent something unexpected for ' + path)
+        return d
+    rows = []
+    for x in ask('v3/get/roadconditions'):
+        m = re.match(r'(I-(?:15|80|84|215))\b\s*(.*)', x.get('RoadwayName') or '')
+        try: pts = points(x.get('EncodedPolyline'))
+        except Exception: continue
+        if not m or not pts or max(p[0] for p in pts) < 40.6: continue
+        rule = plain(x.get('Restriction'), 200)
+        rows.append([x.get('Id'), m[1], plain(m[2], 160), plain(x.get('RoadCondition')), plain(x.get('WeatherCondition')), int(x.get('LastUpdated') or 0), pts, '' if rule.lower() == 'none' else rule, '', ''])
+    if not rows: raise ValueError('No Utah roads came back')
+    ev, now = [], time.time()
+    for x in ask('v2/get/event'):
+        n = x.get('RoadwayName') or ''
+        if not re.search(r'I-(15|80|84|215)\b', n) or not x.get('Latitude') or x['Latitude'] < 40.6 or (x.get('PlannedEndDate') and x['PlannedEndDate'] < now): continue
+        ev.append([x.get('ID'), n, x.get('EventType') or '', plain(x.get('Description'), 900), int(x.get('LastUpdated') or 0), int(x.get('StartDate') or 0), int(x.get('PlannedEndDate') or 0), round(x['Latitude'], 3), round(x['Longitude'], 3), bool(x.get('IsFullClosure'))])
+    return {'roads': rows, 'events': ev}
+
 def build(old):
     """Never raises. A state that fails keeps its old copy and old time."""
     d, bad = {'made': int(time.time())}, []
-    for k, f in (('wa', washington), ('mt', montana), ('id', idaho)):
+    for k, f in (('wa', washington), ('mt', montana), ('id', idaho), ('or', oregon), ('ut', utah)):
         try: d[k] = {'got': int(time.time()), **f()}
         except Exception as e: bad.append('%s: %s' % (k, e)); d[k] = old.get(k)
     return d, bad
@@ -140,7 +205,7 @@ if __name__ == '__main__':
     d, bad = build(old)
     for b in bad: print('::warning::Kept the last good copy. ' + b)
     text = json.dumps(d, ensure_ascii=False, separators=(',', ':'))
-    if len(bad) == 3: sys.exit('Every state failed, so nothing was changed.')
+    if len(bad) == 5: sys.exit('Every state failed, so nothing was changed.')
     if out: open(out, 'w').write(text)
     else: api('PUT', 'contents/roads.json', {'message': 'Road reports', 'branch': 'data', 'content': base64.b64encode(text.encode()).decode(), **({'sha': sha} if sha else {})})
-    print(len((d['wa'] or {}).get('alerts', [])), 'Washington alerts,', len((d['mt'] or {}).get('roads', [])), 'Montana stretches,', len((d['id'] or {}).get('roads', [])), 'Idaho stretches')
+    print(len((d['wa'] or {}).get('alerts', [])), 'Washington alerts,', len((d['mt'] or {}).get('roads', [])), 'Montana stretches,', len((d['id'] or {}).get('roads', [])), 'Idaho,', len((d['or'] or {}).get('roads', [])), 'Oregon,', len((d['ut'] or {}).get('roads', [])), 'Utah')
