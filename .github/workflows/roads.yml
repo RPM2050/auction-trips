@@ -1,0 +1,20 @@
+# Road helper for Auction Trips (test copy). Copies public state road reports into roads.json on the "data" branch. It touches nothing else.
+# The timer is OFF. It only runs when someone presses "Run workflow". To turn the timer on, remove the # from the two schedule lines.
+name: Road helper
+on:
+  workflow_dispatch:
+#  schedule:
+#    - cron: '11,41 * * * *'
+permissions:
+  contents: write
+concurrency:
+  group: road-helper
+jobs:
+  roads:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 helper/roads.py
+        env:
+          GH_TOKEN: ${{ github.token }}
