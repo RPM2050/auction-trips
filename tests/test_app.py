@@ -146,7 +146,9 @@ with sync_playwright() as pw:
         for c in('id','or','ut'):
             if R[c]:
                 R[c]['events']=[]
-                for q in R[c]['roads']:q[3],q[4],q[7],q[8]='Dry','','',''
+                for q in R[c]['roads']:
+                    for i in range(7,len(q)):q[i]=''
+                    q[3],q[4]='Dry',''
         if R['wa']:
             R['wa']['alerts']=[]
             for q in R['wa']['passes'].values():q['road']='Bare and dry.';q['rules']=[]
