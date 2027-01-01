@@ -4,9 +4,10 @@
 const REPO = 'RPM2050/auction-trips', FLOW = `https://api.github.com/repos/${REPO}/actions/workflows/roads.yml`;
 const FEED = `https://raw.githubusercontent.com/${REPO}/data/roads.json`, STALE = 40 * 60, BUSY = 15 * 60, LATE = 3 * 3600;
 
+// Never follow a redirect with the key attached
 const api = (env, url, method = 'GET', body) => fetch(url, {
-  method, body: body && JSON.stringify(body), signal: AbortSignal.timeout(15000),
-  headers: { Authorization: `Bearer ${env.GH_TOKEN}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'pass-runner-refresh' },
+  redirect: 'manual', method, body: body && JSON.stringify(body), signal: AbortSignal.timeout(15000),
+  headers: { Authorization: `Bearer ${env.key}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'pass-runner-refresh' },
 });
 
 // The age of the file and of each state inside it, in seconds. Read with patterns, not JSON.parse, to stay inside the free plan's time limit.
@@ -22,7 +23,11 @@ export const ages = async now => {
 const say = a => a === Infinity ? 'unknown' : a < 5400 ? Math.round(a / 60) + ' minutes' : Math.round(a / 3600) + ' hours';
 
 export const check = async (env, now = Date.now()) => {
-  if (!env.GH_TOKEN) throw new Error('GH_TOKEN is not set');
+  // Check the key's shape first and never print it: a key pasted with a line break would otherwise show up in an error
+  const key = String(env.GH_TOKEN || '').trim();
+  if (!key) throw new Error('GH_TOKEN is not set');
+  if (!/^github_pat_[A-Za-z0-9_]{20,255}$/.test(key)) throw new Error('GH_TOKEN does not look like a GitHub key. Paste it again, all on one line');
+  env = { key };
   const a = await ages(now), late = Object.entries(a.st).filter(([, v]) => v > LATE).map(([c, v]) => `${c} ${say(v)}`), warn = late.length ? `. PROBLEM, old inside the file: ${late.join(', ')}` : '';
   if (a.file < STALE) return `fresh: ${say(a.file)} old${warn}`;
   const r = await api(env, FLOW + '/runs?per_page=6');
@@ -38,7 +43,7 @@ export const check = async (env, now = Date.now()) => {
   let d = await api(env, FLOW + '/dispatches', 'POST', { ref: 'main' });
   if (!d.ok) {
     // GitHub switches off quiet schedules after 60 days. Undo only that. If Rob switched it off by hand, leave it off.
-    const f = await api(env, FLOW), state = f.ok ? (await f.json()).state : 'unknown';
+    const f = await api(env, FLOW), named = f.ok ? (await f.json()).state : '', state = ['active', 'disabled_manually', 'disabled_inactivity', 'disabled_fork', 'deleted'].includes(named) ? named : 'unknown';
     if (state === 'disabled_manually') return 'switched off by hand, leaving it off';
     if (state !== 'disabled_inactivity') throw new Error(`GitHub refused the refresh: ${d.status}, helper is ${state}`);
     const on = await api(env, FLOW + '/enable', 'PUT');
@@ -49,4 +54,4 @@ export const check = async (env, now = Date.now()) => {
   return `asked for a refresh: reports were ${say(a.file)} old${failed ? `. The last ${failed} failed` : ''}${warn}`;
 };
 
-export default { async scheduled(event, env) { console.log(await check(env)); } };
+export default { async scheduled(event, env) { const said = await check(env); (/PROBLEM/.test(said) ? console.error : console.log)(said); } };

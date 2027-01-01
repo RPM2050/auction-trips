@@ -138,6 +138,35 @@ with sync_playwright() as pw:
     x=ra(ut=400);ok('a state off this trip does not raise the alarm',x[1]=='ra' and 'Utah' in x[2],x)
     x=ra(m=10,wa=400,mt=400,id=400,**{'or':400});ok('every state behind in a fresh file: red','v2' in x[1],x)
     x=ra(m=-60);ok('a time in the future is not called fresh','looks wrong' in x[0],x)
+    # 7f missing road reports must show in the headline and never move the plan
+    def clear(d):
+        # dry roads everywhere, so the only difference left is whether the reports are there
+        R=d['roads']
+        if R['mt']:R['mt']['roads']=[[a,'dry'] for a,_ in R['mt']['roads']];R['mt']['events']=[]
+        for c in('id','or','ut'):
+            if R[c]:
+                R[c]['events']=[]
+                for q in R[c]['roads']:q[3],q[4],q[7],q[8]='Dry','','',''
+        if R['wa']:
+            R['wa']['alerts']=[]
+            for q in R['wa']['passes'].values():q['road']='Bare and dry.';q['rules']=[]
+        return wx(d,ALL,setw(45,0,'Sunny'))
+    def plan(d):
+        p=go(b,ps=[CH],data=clear(d));ready(p);v=p.evaluate("(r=>[r.win.L[0].z.dep,r.win.v,r.win.L[0].z.k])(X.chk().TR)");x=p.inner_text('#tv');p.context.close();return v,x
+    def gone(**k):
+        d=rr(**k);R=d['roads']
+        for c in k.pop('none',[]):R[c]=None
+        return d
+    a,_=plan(rr());c,x=plan(rr(m=200));ok('stopped reports: plan is not green',c[1]>=1 and 'Looks good so far' not in x,[c,x[:400]]);ok('stopped reports: departure does not move',a[0]==c[0],[a,c]);ok('stopped reports: says which states','No current road report from' in x,x[:900])
+    d=rr()
+    for c0 in('mt','wa','id','or','ut'):d['roads'][c0]=None
+    c,x=plan(d);ok('no state reports at all: same',c[1]>=1 and c[0]==a[0],[a,c])
+    for nm0,ch in(('roads empty',lambda R:R['mt'].update(roads=[])),('Washington with nothing in it',lambda R:R.update(wa={'got':R['made']})),('a state dated tomorrow',lambda R:R['id'].update(got=R['made']+90000))):
+        d=rr();ch(d['roads']);p=go(b,ps=[CH],data=d);ready(p);ok('bad state data is treated as missing: '+nm0,'v1' in p.get_attribute('#ra','class') and not p.errs and p.query_selector('#tv .big') is not None,[p.inner_text('#ra'),p.errs]);p.context.close()
+    d=rr();d['roads']=None;p=go(b,ps=[CH],data=d);p.wait_for_timeout(9000);ok('empty feed: says it did not load','load. Call 511' in p.inner_text('#ra'),p.inner_text('#ra'));p.context.close()
+    p=go(b,ps=[CH],data=rr(m=40));ready(p);p.context.set_offline(True);p.evaluate("dispatchEvent(new Event('offline'))");p.evaluate("location.hash='#drive'");p.wait_for_timeout(1500);ok('offline with the page open: says the phone cannot get reports','can’t get new road reports' in p.inner_text('#ra'),p.inner_text('#ra'));p.context.close()
+    p=go(b,ps=[]);p.wait_for_timeout(5000);ok('no pickups: counts the states for the picked city','Roads updated' in p.inner_text('#ra') or 'late' in p.inner_text('#ra'));p.context.close()
+    g=rg(13500,12500,4200);g['a']={'ra+rb':{'ld':4000,'at':11000,'al':8200,'sc':1,'lk':'4000|4200','wd':T0}};p=op(g);p.click('#twt');put(p,'ld','9000');p.click('#lws');p.wait_for_timeout(200);ok('re-ticking the scale keeps a warning when the numbers disagree','These don’t agree' in W(p) and '13,200' in W(p),W(p));p.click('#lwk');p.wait_for_timeout(500);ok('and the plan still warns','Check the trailer' in p.evaluate("document.querySelector('#tv').textContent"));p.context.close()
     # 8 weather drives the answer
     d=wx(REAL,ALL,setw(20,90,'Heavy Snow','New snow accumulation of 6 to 10 inches possible.'));p=go(b,ps=[CH],data=d);ready(p);ok('heavy snow everywhere: wait, chains likely',p.evaluate('X.chk().TR.win.v')==2 and 'Chains look likely' in p.inner_text('#tv'));p.context.close()
     dr=copy.deepcopy(REAL);dr['roads']['mt']['roads']=[[a,'dry'] for a,_ in dr['roads']['mt']['roads']]
