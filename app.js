@@ -115,7 +115,7 @@ ROUTINE=[/^Emergency Maintenance, [NSEW]B (?:I|US|SR)-\d+(?: [EW])? at [A-Z0-9][
 routine=x=>{let t=String(x).replace(/\s+/g,' ').trim();const or=t.match(/^(Traffic impacts: [^.]+)\.(?=.*Estimated delay under 20 minutes)/i);if(or)t=or[1];
 const w=t.match(/Width Restriction: (\d+)/i);if(w&&+w[1]<11)return false;
 t=t.replace(/\b(?:Width|Length|Height|Speed) Restriction: \d+ ?(?:ft|mph)(?: ?\d+ ?in)?/gi,'').replace(/\d{1,2}\/\d{1,2}\/\d{4} \d{1,2}:\d\d [AP]M(?: [MP]T)?(?: to (?=\d))?/g,'.').replace(/(?:(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)[, ]*)+: ?(?:Active all day|Paused all day|\d{1,2}:\d\d [AP]M - \d{1,2}:\d\d [AP]M),?/g,'.').replace(/\(M[PM] \d+\)|\((?:US|I)-[^)]*\)/g,'').replace(/\b(Dr|Rd|St|Ave|Jan|Feb|Mar|Apr|Aug|Sept|Oct|Nov|Dec)\. ?(?=[A-Za-z\d.]|$)/g,'$1 ');
-const q=t.split(/[.\n]+/).map(z=>z.trim()).filter(Boolean);if(/left lanes?/i.test(t)&&/right lanes?/i.test(t))return false;return q.length>0&&q.every(z=>WORK.test(z)||ROUTINE.some(p=>p.test(z)))},
+const q=t.replace(/ +/g,' ').split(/[.\n]+/).map(z=>z.trim()).filter(Boolean);if(/left lanes?/i.test(t)&&/right lanes?/i.test(t))return false;return q.length>0&&q.every(z=>WORK.test(z)||ROUTINE.some(p=>p.test(z)))},
 ackK=x=>{let h=5381;for(const c of String(x))h=(h*33^c.charCodeAt(0))>>>0;return h.toString(36)},
 WL=e=>/blizzard|ice storm|snow squall|avalanche|extreme|high wind warning|winter storm warning|flash flood warning/i.test(e)?2:/warning|advisory|watch/i.test(e)?1:0;
 /* Everything posted that you'd meet: tm gives the time at a route mile, or null if it's behind you */
