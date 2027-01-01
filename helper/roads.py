@@ -194,13 +194,15 @@ def gas():
     t = get('https://www.eia.gov/petroleum/gasdiesel/')[0]
     t = t if isinstance(t, str) else t.decode('utf-8', 'replace')
     t = t[t.index('U.S. Regular Gasoline Prices'):]
+    rows = {}
+    for m in re.findall(r'<tr[^>]*>(.*?)</tr>', t, re.S):
+        c = [plain(x, 60) for x in re.findall(r'<td[^>]*>(.*?)</td>', m, re.S)]
+        if len(c) > 3: rows.setdefault(re.sub(r'\W', '', c[0]).lower(), c[3])
     def row(n):
-        m = re.search(r'>\s*' + re.escape(n) + r'\s*(?:</a>)?\s*</td>((?:\s*<td[^>]*>[^<]*</td>){3})', t)
-        if not m: raise ValueError('no price row for ' + n)
-        v = float(re.findall(r'>([\d.]+)<', m[1])[2])
+        v = float(rows[n])
         if not 1 < v < 12: raise ValueError('odd price for ' + n)
         return v
-    return {'rm': row('Rocky Mountain (PADD4)'), 'wc': row('West Coast less California'), 'wa': row('Washington'), 'week': re.findall(r'<th[^>]*>(\d\d/\d\d/\d\d)</th>', t)[2]}
+    return {'rm': row('rockymountainpadd4'), 'wc': row('westcoastlesscalifornia'), 'wa': row('washington'), 'week': re.findall(r'<th[^>]*>(\d\d/\d\d/\d\d)</th>', t)[2]}
 
 def build(old):
     """Never raises. A state that fails keeps its old copy and old time."""
