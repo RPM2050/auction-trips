@@ -75,7 +75,7 @@ dialog{border:0;padding:0;margin:auto auto 0;width:100%;max-width:760px;height:a
 /* pack */
 .pb{height:14px;border-radius:7px;background:var(--card);overflow:hidden;margin-top:12px}.pb i{display:block;height:100%;border-radius:7px;background:#0a9a68;transition:width .45s var(--pop)}
 .k{display:grid;gap:9px;margin-top:14px}.k label{display:grid;grid-template-columns:32px 1fr;gap:13px;padding:13px;background:var(--card);border-radius:16px;cursor:pointer}.k input{appearance:none;width:32px;height:32px;margin:0;border:2.500px solid var(--dim);border-radius:10px;transition:transform .25s var(--pop);background:center/20px no-repeat}.k input:checked{background-color:#0a7d56;border-color:#0a7d56;transform:scale(1.08);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 13l5.500 5.500L20 6.500' fill='none' stroke='%23fff' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}.k b{display:block;font-size:18px;line-height:1.3}.k label:has(:checked) b{text-decoration:line-through;color:var(--dim)}.k span span{font-size:15px;color:var(--dim)}
-.rule{background:var(--card);border-radius:16px;padding:13px 15px;margin-top:9px}
+.stp.one{grid-template-columns:1fr}.chg{background:var(--card);border-radius:18px;padding:5px 15px;margin-top:12px}.rule{background:var(--card);border-radius:16px;padding:13px 15px;margin-top:9px}
 nav{position:fixed;inset:auto 0 0;z-index:5;background:var(--asph);color:#c4d0ca;padding:7px 8px calc(7px + env(safe-area-inset-bottom));border-top:1px solid #33413c}nav div{max-width:560px;margin:0 auto;display:grid;grid-template-columns:repeat(4,1fr);gap:4px}nav a{color:inherit;min-height:58px;display:grid;place-items:center;align-content:center;gap:2px;text-decoration:none;font-size:14px;font-weight:600;border-radius:16px}nav a[aria-current]{background:var(--yel);color:#141d1a;font-weight:800}
 @media(prefers-reduced-motion:no-preference){.in-v{animation:iv .32s cubic-bezier(.2,.9,.3,1)}@keyframes iv{from{transform:translateY(14px);opacity:0}}nav a[aria-current] .i{animation:nb .4s var(--pop)}@keyframes nb{from{transform:scale(.6)}}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after,*::backdrop{animation:none!important;transition:none!important}}
@@ -87,10 +87,11 @@ nav{position:fixed;inset:auto 0 0;z-index:5;background:var(--asph);color:#c4d0ca
 <div id="v-drive">
 <div id="hero"><svg id="map" role="group" aria-label="Map of the route. Each stop opens its road, cameras and forecast."></svg></div>
 <section class="up"><div class="w"><div id="ans" aria-live="polite">Loading the forecast.</div></div></section>
+<section id="s-ch" hidden><div class="w"><h2 id="cht"></h2><ul class="why chg" id="ch"></ul></div></section>
 <section id="s-al"><div class="w"><h2>Watch for</h2><ul class="al" id="al"></ul></div></section>
 <section><div class="w"><h2>Plan it</h2><div class="form"><label class="cell" id="l-by">Be there by<select id="f-by"></select></label><label class="cell" id="l-bh">What time<select id="f-bh"></select></label><label class="cell" id="l-day">Leave<select id="f-day"></select></label><label class="cell" id="l-hr">Time<select id="f-hr"></select></label><label class="cell full" id="l-sp">Load and speed<select id="f-sp"></select></label></div><p id="loc" role="status" class="sm" style="margin-top:10px" hidden></p><div id="s-days"><div class="days" id="days"></div></div></div></section>
 <section id="s-gas"><div class="w"><h2>Gas stops</h2><button type="button" class="pick lt" id="trk"></button><label class="cell" id="lv" style="margin-top:10px">Gas in the tank now<select id="lvl"><option value="1">Full</option><option value=".75">Three quarters</option><option value=".5">Half</option><option value=".25">A quarter</option></select></label><div id="gas"></div></div></section>
-<section id="s-steps"><div class="w"><h2>Your drive</h2><p class="sm lead">Tap a stop for its road, cameras and forecast.</p><div style="margin-top:8px" id="steps"></div></div></section>
+<section id="s-steps"><div class="w"><h2>Your drive</h2><p class="sm lead">Tap a stop for its road, cameras and forecast.</p><div style="margin-top:8px" id="steps"></div><button type="button" class="b" id="share" style="width:100%;margin-top:14px"></button></div></section>
 <section id="s-why"><div class="w"><h2>Why this route</h2><ul class="why" id="why"></ul></div></section>
 <section id="s-ways"><div class="w"><h2>Pick another route</h2><div class="rows" id="ways"></div><details class="fold"><summary>What this is based on</summary><div id="basis"></div></details></div></section>
 </div>
@@ -116,7 +117,7 @@ nav{position:fixed;inset:auto 0 0;z-index:5;background:var(--asph);color:#c4d0ca
 <script src="trips/lakepoint.js?v=8"></script>
 <script src="trips/belgrade.js?v=8"></script>
 <script src="trips/billings.js?v=8"></script>
-<script src="fuel.js?v=8"></script>
-<script src="art.js?v=8"></script>
-<script src="app.js?v=8"></script>
+<script src="fuel.js?v=9"></script>
+<script src="art.js?v=9"></script>
+<script src="app.js?v=9"></script>
 </body></html>
