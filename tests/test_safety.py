@@ -83,6 +83,8 @@ with sync_playwright() as pw:
     def nf(d):
         for k in HI:d['wx'][U(k,'a')]=al('Blizzard Warning',-3600,3600);q=d['wx'][U(k,'a')]['features'][0]['properties'];q['expires']=q['ends'];q['ends']=None
     case(b,'R4 storm warning with no end time',nf,'Blizzard Warning')
+    for nm,x in(('an odd wording','Motorists are advised the Lookout grade has ice falling onto the travel way.'),('a Closure label with the word exit','Traffic is being sent off at Exit 245.')):
+        for tour,wh in((None,'today'),({'lv':'2027-01-02'},'tomorrow')):case(b,f'S1 {nm} is never silent, leaving {wh}',lambda d,x=x:d['roads']['wa']['alerts'].append([1,'090',250,'Highest','Closure' if 'Exit' in x else 'Weather',x,S-600,S-3600,47.33,-117.9,'',0]),'Posted on this drive|Closure notice|Closed right now',ps=[P(d='2027-01-04')],tour=tour)
     # B3
     case(b,'B3 blizzard counts as snow',lambda d:setw(d,HI,20,90,'Blizzard','New snow accumulation of 10 to 14 inches possible.'),'chains look likely',lvl=2);case(b,'B3 blowing snow',lambda d:setw(d,HI,20,0,'Areas Of Blowing Snow'),'snow')
     # B4
