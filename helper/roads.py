@@ -189,13 +189,29 @@ def utah():
         ev.append([x.get('ID'), n, x.get('EventType') or '', plain(x.get('Description'), 900), int(x.get('LastUpdated') or 0), int(x.get('StartDate') or 0), int(x.get('PlannedEndDate') or 0), round(x['Latitude'], 3), round(x['Longitude'], 3), bool(x.get('IsFullClosure'))])
     return {'roads': rows, 'events': ev}
 
+def gas():
+    """Weekly average regular gas prices from the U.S. Energy Information Administration. Public page, no key."""
+    t = get('https://www.eia.gov/petroleum/gasdiesel/')[0]
+    t = t if isinstance(t, str) else t.decode('utf-8', 'replace')
+    t = t[t.index('U.S. Regular Gasoline Prices'):]
+    def row(n):
+        m = re.search(r'>\s*' + re.escape(n) + r'\s*(?:</a>)?\s*</td>((?:\s*<td[^>]*>[^<]*</td>){3})', t)
+        if not m: raise ValueError('no price row for ' + n)
+        v = float(re.findall(r'>([\d.]+)<', m[1])[2])
+        if not 1 < v < 12: raise ValueError('odd price for ' + n)
+        return v
+    return {'rm': row('Rocky Mountain (PADD4)'), 'wc': row('West Coast less California'), 'wa': row('Washington'), 'week': re.findall(r'<th[^>]*>(\d\d/\d\d/\d\d)</th>', t)[2]}
+
 def build(old):
     """Never raises. A state that fails keeps its old copy and old time."""
     d, bad = {'made': int(time.time())}, []
     for k, f in (('wa', washington), ('mt', montana), ('id', idaho), ('or', oregon), ('ut', utah)):
         try: d[k] = {'got': int(time.time()), **f()}
         except Exception as e: bad.append('%s: %s' % (k, e)); d[k] = old.get(k)
-    return d, bad
+    states = len(bad)
+    try: d['gas'] = {'got': int(time.time()), **gas()}
+    except Exception as e: bad.append('gas: %s' % e); d['gas'] = old.get('gas')
+    return d, bad, states
 
 def api(method, path, body=None):
     r = urllib.request.Request('https://api.github.com/repos/%s/%s' % (os.environ['GITHUB_REPOSITORY'], path), method=method, data=json.dumps(body).encode() if body else None, headers={'Authorization': 'Bearer ' + os.environ['GH_TOKEN'], 'Accept': 'application/vnd.github+json', 'Content-Type': 'application/json'})
@@ -210,10 +226,10 @@ if __name__ == '__main__':
     except FileNotFoundError: pass
     except urllib.error.HTTPError as e:
         if e.code != 404: raise
-    d, bad = build(old)
+    d, bad, states = build(old)
     for b in bad: print('::warning::Kept the last good copy. ' + b)
     text = json.dumps(d, ensure_ascii=False, separators=(',', ':'))
-    if len(bad) == 5: sys.exit('Every state failed, so nothing was changed.')
+    if states == 5: sys.exit('Every state failed, so nothing was changed.')
     if out: open(out, 'w').write(text)
     else: api('PUT', 'contents/roads.json', {'message': 'Road reports', 'branch': 'data', 'content': base64.b64encode(text.encode()).decode(), **({'sha': sha} if sha else {})})
     print(len((d['wa'] or {}).get('alerts', [])), 'Washington alerts,', len((d['mt'] or {}).get('roads', [])), 'Montana stretches,', len((d['id'] or {}).get('roads', [])), 'Idaho,', len((d['or'] or {}).get('roads', [])), 'Oregon,', len((d['ut'] or {}).get('roads', [])), 'Utah')
