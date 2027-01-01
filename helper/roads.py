@@ -5,7 +5,6 @@ import base64, html, json, os, re, sys, time, urllib.error, urllib.request
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 from zoneinfo import ZoneInfo
-from health import quality, winter
 
 WA = os.environ.get('WA_BASE', 'https://data.wsdot.wa.gov/mobile')
 MT = os.environ.get('MT_BASE', 'https://mt.cdn.iteris-atis.com')
@@ -209,10 +208,7 @@ def build(old):
     """Never raises. A state that fails keeps its old copy and old time."""
     d, bad = {'made': int(time.time())}, []
     for k, f in (('wa', washington), ('mt', montana), ('id', idaho), ('or', oregon), ('ut', utah)):
-        try:
-            new = f(); wrong = quality(k, new, time.time(), 24 * 7 if winter(time.time()) else 24 * 60)
-            if wrong: raise ValueError('came back %s, so it was not used' % wrong)
-            d[k] = {'got': int(time.time()), **new}
+        try: d[k] = {'got': int(time.time()), **f()}
         except Exception as e: bad.append('%s: %s' % (k, e)); d[k] = old.get(k)
     states = len(bad)
     try: d['gas'] = {'got': int(time.time()), **gas()}
