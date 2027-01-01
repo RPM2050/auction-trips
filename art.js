@@ -1,4 +1,4 @@
-// Auction Trips: the drawings. Icons, road shields and the truck and trailer.
+// Pass Runner: the drawings. Icons, road shields and the truck and trailer.
 const ART=(()=>{
 const P={drive:'<path d="M12 21s7-6.200 7-11.500a7 7 0 1 0-14 0C5 14.800 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/>',
 roads:'<path d="M8 3L4 21M16 3l4 18M12 4v3M12 11v3M12 18v3"/>',

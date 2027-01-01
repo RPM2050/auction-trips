@@ -1,4 +1,4 @@
-// Auction Trips: one template for every destination. Trip details live in trips/<city>.js.
+// Pass Runner: one template for every destination. Trip details live in trips/<city>.js.
 {
 const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const get=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},put=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};

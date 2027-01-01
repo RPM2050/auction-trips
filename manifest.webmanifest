@@ -1,6 +1,6 @@
 {
- "name": "Auction Trips",
- "short_name": "Auction Trips",
+ "name": "Pass Runner",
+ "short_name": "Pass Runner",
  "description": "The best way to get there with a trailer: roads, weather and cameras.",
  "id": "/auction-trips/",
  "start_url": "./",
@@ -10,17 +10,17 @@
  "theme_color": "#18211e",
  "icons": [
   {
-   "src": "icon-192.png?v=6",
+   "src": "icon-192.png?v=10",
    "sizes": "192x192",
    "type": "image/png"
   },
   {
-   "src": "icon-512.png?v=6",
+   "src": "icon-512.png?v=10",
    "sizes": "512x512",
    "type": "image/png"
   },
   {
-   "src": "icon-mask.png?v=6",
+   "src": "icon-mask.png?v=10",
    "sizes": "512x512",
    "type": "image/png",
    "purpose": "maskable"

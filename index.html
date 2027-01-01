@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Auction Trips</title><link rel="icon" type="image/png" href="favicon.png?v=6"><link rel="apple-touch-icon" href="apple-touch-icon.png?v=6"><link rel="manifest" href="manifest.webmanifest?v=6"><meta name="theme-color" content="#18211e"><meta name="apple-mobile-web-app-title" content="Auction Trips"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<title>Pass Runner</title><link rel="icon" type="image/png" href="favicon.png?v=10"><link rel="apple-touch-icon" href="apple-touch-icon.png?v=10"><link rel="manifest" href="manifest.webmanifest?v=10"><meta name="theme-color" content="#18211e"><meta name="apple-mobile-web-app-title" content="Pass Runner"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; font-src 'self'; manifest-src 'self'; img-src 'self' data: https://images.wsdot.wa.gov https://511.idaho.gov https://tripcheck.com https://mt.cdn.iteris-atis.com https://udottraffic.utah.gov; worker-src 'self'; connect-src https://api.weather.gov https://raw.githubusercontent.com; base-uri 'none'; form-action 'none'">
 <link rel="preload" href="overpass.woff2" as="font" type="font/woff2" crossorigin>
 <script>try{const t=JSON.parse(localStorage.getItem('at-theme'));if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
@@ -80,7 +80,7 @@ nav{position:fixed;inset:auto 0 0;z-index:5;background:var(--asph);color:#c4d0ca
 @media(prefers-reduced-motion:no-preference){.in-v{animation:iv .32s cubic-bezier(.2,.9,.3,1)}@keyframes iv{from{transform:translateY(14px);opacity:0}}nav a[aria-current] .i{animation:nb .4s var(--pop)}@keyframes nb{from{transform:scale(.6)}}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after,*::backdrop{animation:none!important;transition:none!important}}
 </style></head><body>
-<header><div class="w"><div class="br"><img src="icon-192.png?v=6" alt="" width="28" height="28">Auction Trips<span>Test copy</span><button class="ic" id="th" type="button"></button></div><h1 class="vh" id="h1">Auction Trips</h1>
+<header><div class="w"><div class="br"><img src="icon-192.png?v=10" alt="" width="28" height="28">Pass Runner<span>RPM 2050</span><button class="ic" id="th" type="button"></button></div><h1 class="vh" id="h1">Pass Runner</h1>
 <div class="go" id="trip"><button class="pick" id="pick" type="button"></button><button class="ic" id="swap" type="button"></button></div>
 <label class="cell" id="l-rt">Route<select id="f-rt"></select></label></div></header>
 <main>
@@ -108,16 +108,16 @@ nav{position:fixed;inset:auto 0 0;z-index:5;background:var(--asph);color:#c4d0ca
 <dialog id="cam" aria-labelledby="camt"><div class="top"><div class="w"><h2 id="camt"></h2><button class="ic" type="button" data-x aria-label="Close"></button></div></div><div class="pic"><img id="cami" alt=""><p id="camp" role="status"></p></div><div class="bot"><button class="b" id="camr" type="button"></button></div></dialog>
 <script>const TRIPS={};</script>
 <!-- Destinations. To add a city, add its file here. Nothing else in this page changes. -->
-<script src="trips/places.js?v=8"></script>
-<script src="trips/chehalis.js?v=8"></script>
-<script src="trips/washougal.js?v=8"></script>
-<script src="trips/thedalles.js?v=8"></script>
-<script src="trips/homedale.js?v=8"></script>
-<script src="trips/jerome.js?v=8"></script>
-<script src="trips/lakepoint.js?v=8"></script>
-<script src="trips/belgrade.js?v=8"></script>
-<script src="trips/billings.js?v=8"></script>
-<script src="fuel.js?v=9"></script>
-<script src="art.js?v=9"></script>
-<script src="app.js?v=9"></script>
+<script src="trips/places.js?v=10"></script>
+<script src="trips/chehalis.js?v=10"></script>
+<script src="trips/washougal.js?v=10"></script>
+<script src="trips/thedalles.js?v=10"></script>
+<script src="trips/homedale.js?v=10"></script>
+<script src="trips/jerome.js?v=10"></script>
+<script src="trips/lakepoint.js?v=10"></script>
+<script src="trips/belgrade.js?v=10"></script>
+<script src="trips/billings.js?v=10"></script>
+<script src="fuel.js?v=10"></script>
+<script src="art.js?v=10"></script>
+<script src="app.js?v=10"></script>
 </body></html>
