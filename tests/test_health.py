@@ -11,9 +11,9 @@ def at(h, m=10, day=8, mo=1): return datetime(2027, mo, day, h, m, tzinfo=MTN).t
 def feed(now, **age):
     g = lambda c: now - age.get(c, .3) * H; w = lambda c: now - age.get(c + '_own', 4) * H
     R = lambda c, k: [[i, 'I-84', 'x', 'Dry', '', w(c), [[45, -120]], '', '', ''] for i in range(k)]
-    return {'made': now, 'mt': {'got': g('mt'), 'roads': [['a', 'dry']] * 76, 'events': []}, 'wa': {'got': g('wa'), 'alerts': [], 'passes': {k: {'t': w('wa'), 'road': 'Bare', 'rules': []} for k in ('snoqualmie', 'white', 'blewett', 'manastash')}},
+    return {'made': now, 'mt': {'got': g('mt'), 'roads': [['a', 'dry' if int(now / H / 20) % 2 else 'wet']] * 76, 'events': []}, 'wa': {'got': g('wa'), 'alerts': [], 'passes': {k: {'t': w('wa'), 'road': 'Bare', 'rules': []} for k in ('snoqualmie', 'white', 'blewett', 'manastash')}},
             'id': {'got': g('id'), 'roads': R('id', 100), 'events': []}, 'or': {'got': g('or'), 'roads': R('or', 20), 'events': []}, 'ut': {'got': g('ut'), 'roads': R('ut', 48), 'events': []}}
-T = at(12); a, x, m = decide(feed(T), T, {}); ok('all good: quiet, lists every state, empty memory', not a and all(v in x for v in NAMES.values()) and m == {}, (x, m))
+T = at(12); a, x, m = decide(feed(T), T, {}); ok('all good: quiet, lists every state, empty memory', not a and all(v in x for v in NAMES.values()) and set(m) == {'mtlist'}, (x, m))
 # data that is wrong must never be OK and never crash
 def spoil(t, f):
     d = feed(T); f(d); a, x, _ = decide(d, T, {}); ok('caught: ' + t, a and 'every state' not in x, x)
@@ -26,7 +26,7 @@ for c in ('id', 'or', 'ut'):
     spoil(c + ': no times', lambda d: [r.__setitem__(5, 0) for r in d[c]['roads']]); spoil(c + ': times in the future', lambda d: [r.__setitem__(5, T + 50 * H) for r in d[c]['roads']]); spoil(c + ': mostly null rows', lambda d: d[c].update(roads=[None] * 90 + d[c]['roads'][:3]))
 spoil('Montana short', lambda d: d['mt'].update(roads=d['mt']['roads'][:9])); spoil('Montana blank', lambda d: d['mt'].update(roads=[['a', '']] * 76))
 d = feed(T); d['id']['roads'][0] = None; d['id']['roads'][1] = ['x']; a, x, _ = decide(d, T, {}); ok('one or two junk rows among many are not a false alarm', not a, x)
-for v in ({}, [], 'x', None, 7): a, x, _ = decide(v, T, {}); ok('whole file is %r: alert' % (v,), a and 'stopped' in x, x)
+for v in ({}, [], 'x', 7): a, x, _ = decide(v, T, {}); ok('whole file is %r: alert' % (v,), a and 'stopped' in x, x)
 # telling him once
 def days(f, hours, start=8, stop=15, late=0, skip=()):
     mem, out = {}, []
@@ -59,7 +59,12 @@ def prog(f, mem='{}'):
     finally: health.urllib.request.urlopen, health.time.sleep = o1, s1
     return b.getvalue(), open(p).read()
 def boom(*a, **k): raise OSError('no')
-o, m = prog(boom); ok('feed will not open: one alert, remembered', o.startswith('ALERT') and 'told' in m, o); o, m = prog(boom, m); ok('and not repeated that day', o.startswith('KNOWN'), o)
+o, m = prog(boom); ok('file will not open once: quiet', o.startswith('KNOWN'), o); o, m = prog(boom, m); ok('twice running: told, and not called a full stop', o.startswith('ALERT') and 'stopped' not in o, o); o, m = prog(boom, m); ok('and not repeated that day', o.startswith('KNOWN'), o)
+a, x, _ = decide(feed(time.time(), **{c: 5 for c in NAMES}), time.time(), json.loads(m)); ok('a real stop after that is still announced the same day', a and 'have stopped' in x, x); a, x, m2 = decide(feed(time.time()), time.time(), json.loads(m)); ok('and a good check clears it', 'net' not in m2, m2)
+f0 = feed(at(6)); still = lambda t: {**feed(t), 'mt': {**feed(t)['mt'], 'roads': f0['mt']['roads']}}; ok('Montana sending the same list for 3 days is caught', al(days(still, HR))[:1] == [(11, 12)], al(days(still, HR)))
+chg = lambda t: {**feed(t), 'mt': {**feed(t)['mt'], 'roads': [['a', 'dry' if int(t / H / 30) % 2 else 'wet']] * 76}}; ok('a changing Montana list is fine', not al(days(chg, HR)))
+spoil('Washington closures missing', lambda d: d['wa'].pop('alerts')); spoil('Oregon events missing', lambda d: d['or'].pop('events'))
+t0 = at(12, 0, 15, 7); z = feed(t0, wa_own=24 * 55, or_own=24 * 30); z['or']['roads'] = z['or']['roads'][:5]; ok('quiet summer day: no false alarm', not decide(z, t0, {})[0], decide(z, t0, {})[1])
 o, m = prog(lambda *a, **k: io.BytesIO(json.dumps(feed(time.time())).encode())); ok('good feed through the real program', o.startswith('OK'), o)
 # the Road helper refuses bad downloads and keeps the old copy and old time
 g = feed(time.time()); old = {c: {**g[c], 'got': 111} for c in NAMES}; keep = {c: getattr(roads, k) for c, k in (('wa', 'washington'), ('mt', 'montana'), ('id', 'idaho'), ('or', 'oregon'), ('ut', 'utah'))}
@@ -69,6 +74,8 @@ def build(**ch):
     roads.gas = lambda: {}; return roads.build(old)
 d, b, k = build(); ok('helper: good downloads are all accepted', k == 0 and all(d[c]['got'] > 1e9 for c in NAMES), b)
 w = copy.deepcopy(g['wa']); [p.update(t=time.time() - 61 * 24 * H, road='') for p in w['passes'].values()]; i = copy.deepcopy(g['id']); i['roads'] = [i['roads'][0][:3] + ['', '', time.time() - 216 * H, [[1, 1]]]]
-d, b, k = build(wa=w, id=i); ok('helper: old blank passes and a single blank road are refused, old time kept', k == 2 and d['wa']['got'] == 111 and d['id']['got'] == 111 and d['mt']['got'] > 1e9, b)
+d, b, k = build(wa=w, id=i); ok('helper: one blank old road is refused and its old time kept', k == 1 and d['id']['got'] == 111 and d['mt']['got'] > 1e9, b); ok('helper: with every pass bad, Washington still updates and no pass looks good', d['wa']['got'] > 1e9 and not any(k2 in d['wa']['passes'] for k2 in ('snoqualmie', 'white')) and len(d['wa']['passes']) == 1, d['wa']['passes'])
+w = copy.deepcopy(g['wa']); w['passes']['white']['road'] = ''; w['alerts'] = [[1, '090', 50, 'Highest', 'Closure', 'I-90 closed', 1, 1, 47, -121, '', 0]]; d, b, k = build(wa=w); ok('helper: one blank pass is left out, and a new closure still gets through', k == 0 and 'white' not in d['wa']['passes'] and 'snoqualmie' in d['wa']['passes'] and d['wa']['alerts'] == w['alerts'] and d['wa']['got'] > 1e9, b)
+o6 = copy.deepcopy(g['or']); o6['roads'] = o6['roads'][:6]; d, b, k = build(**{'or': o6}); ok('helper: six Oregon reports on a quiet day are accepted', k == 0, b)
 real = json.load(open(Path(__file__).parent / 'fixtures/real.json')); ok('real saved reports pass the checks', all(quality(c, real['roads'][c], real['roads']['made']) is None for c in NAMES), [quality(c, real['roads'][c], real['roads']['made']) for c in NAMES])
 print('%d of %d passed' % (n - bad, n)); sys.exit(bool(bad))

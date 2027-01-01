@@ -2,7 +2,7 @@
   python3 helper/health.py last.json     last.json is its memory of what Rob was already told
 Prints ALERT with what happened and what to do, or a quiet line. One alert when a state's problem starts, one reminder on each later day
 until it's fixed, and never two alerts about the same state in one day. Anything it can't understand counts as a problem."""
-import json, statistics, sys, time, urllib.request
+import json, statistics, sys, time, urllib.request, zlib
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
@@ -10,30 +10,32 @@ FEED = 'https://raw.githubusercontent.com/RPM2050/auction-trips/data/roads.json'
 MTN, H = ZoneInfo('America/Denver'), 3600
 NAMES = {'mt': 'Montana', 'wa': 'Washington', 'id': 'Idaho', 'or': 'Oregon', 'ut': 'Utah'}
 SITE = {'mt': '511mt.net', 'wa': 'wsdot.com/travel/real-time', 'id': '511.idaho.gov', 'or': 'tripcheck.com', 'ut': 'udottraffic.utah.gov'}
-LEAST = {'mt': 50, 'id': 40, 'or': 8, 'ut': 15}
+LEAST = {'mt': 50, 'id': 40, 'or': 4, 'ut': 15}
 num = lambda v: isinstance(v, (int, float)) and not isinstance(v, bool)
 def when(t): return datetime.fromtimestamp(t, MTN).strftime('%a %b %-d, %-I:%M %p')
 def winter(now): return datetime.fromtimestamp(now, MTN).month in (11, 12, 1, 2, 3, 4)
 
-def quality(c, s, now, limit=None):
+def quality(c, s, now, limit=None, least=None):
     """What is wrong with one state's data, or None. Also used by the Road helper before it accepts a download.
     limit is how many hours old the state's own report times may be."""
-    limit = limit or (48 if winter(now) else 24 * 21)
+    limit = limit or (96 if winter(now) else 24 * 120)
     if not isinstance(s, dict): return 'missing'
     if c == 'wa':
         p = s.get('passes')
         if not isinstance(p, dict): return 'missing'
-        for k in ('snoqualmie', 'white'):
+        if not isinstance(s.get('alerts'), list): return 'missing'
+        for k in ('snoqualmie', 'white') if winter(now) else ():
             q = p.get(k)
             if not isinstance(q, dict) or not isinstance(q.get('road'), str) or not num(q.get('t')): return 'broken'
             if not q['road'].strip() and winter(now): return 'blank'
             if q['t'] > now + H: return 'clock'
             if now - q['t'] > limit * H: return 'frozen'
         return None
+    if not isinstance(s.get('events'), list): return 'missing'
     rows = s.get('roads')
     if not isinstance(rows, list): return 'missing'
     good = [r for r in rows if isinstance(r, list) and len(r) >= (2 if c == 'mt' else 7) and isinstance(r[1], str)]
-    if len(good) < LEAST[c]: return 'thin'
+    if len(good) < (least or LEAST[c]): return 'thin'
     cond = [r[1] if c == 'mt' else r[3] for r in good]
     if sum(isinstance(x, str) and bool(x.strip()) for x in cond) < len(good) * .6: return 'blank'
     if c == 'mt': return None      # Montana gives no time per road. The Road helper checks the date on the state's file instead.
@@ -58,16 +60,27 @@ def look(d, now):
 WHY = {'missing': 'no data at all', 'broken': 'data that makes no sense', 'clock': 'a time in the future', 'thin': 'far fewer roads than normal',
        'blank': 'roads with no conditions listed', 'undated': 'roads with no report times', 'frozen': 'the same old reports over and over'}
 
+def lost(now, mem):
+    """The file would not open. That may only be this check's own connection, so never call it a full stop, and keep it apart in memory."""
+    today = datetime.fromtimestamp(now, MTN).strftime('%Y-%m-%d'); mem = dict(mem) if isinstance(mem, dict) else {}; q = mem.get('net'); q = q if isinstance(q, dict) else {}
+    told, twice = q.get('told') == today, bool(q.get('since')); mem['net'] = {'since': q.get('since') or int(now), 'told': today if twice else q.get('told') or ''}
+    if told or not twice: return False, 'KNOWN: the road file would not open this time. Rob is told if the next check cannot open it either.', mem
+    return True, 'The road data check could not open the road file twice in a row, so updates are not being watched. Look at the road line at the top of the app: green means updates are fine. If this comes back tomorrow, tell the Pass Runner chat.', mem
+
 def decide(d, now, mem):
     """Returns (alert?, text, new memory). Memory: {state: {"since": seconds, "told": "2027-01-08"}}."""
+    if d is None: return lost(now, mem)
     today = datetime.fromtimestamp(now, MTN).strftime('%Y-%m-%d')
-    mem = {k: v for k, v in mem.items() if isinstance(v, dict)} if isinstance(mem, dict) else {}
+    mem = {k: v for k, v in mem.items() if isinstance(v, dict) and k != 'net'} if isinstance(mem, dict) else {}
     told = lambda k: (mem.get(k) or {}).get('told') == today
     was = lambda k: bool((mem.get(k) or {}).get('since'))
     bad = look(d, now) if isinstance(d, dict) else {'all': ('unreadable', 0)}
+    fp = mem.pop('mtlist', {}); mt = d.get('mt') if isinstance(d, dict) else None; sig = zlib.crc32(json.dumps(mt.get('roads')).encode()) if isinstance(mt, dict) else 0
+    fp = fp if fp.get('sig') == sig and num(fp.get('at')) and fp['at'] <= now else {'sig': sig, 'at': int(now)}
+    if 'mt' not in bad and 'all' not in bad and winter(now) and now - fp['at'] > 72 * H: bad['mt'] = ('frozen', fp['at'])
     stopped = 'all' in bad or len(bad) == len(NAMES)
     keys = ['all'] if stopped else sorted(bad)
-    new = {}
+    new = {'mtlist': fp}
     for k in {*mem, *keys, *(bad if stopped else ())} - ({'all'} if not stopped else set()):
         # A fixed problem keeps only today's date, so a state that goes in and out can't alert twice in a day
         if k in keys or k in bad: new[k] = {'since': (mem.get(k) or {}).get('since') or int(now), 'told': (mem.get(k) or {}).get('told') or ''}
