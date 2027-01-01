@@ -81,6 +81,14 @@ with sync_playwright() as pw:
     # 7 rating and chain law notices
     p=go(b,ps=[CH],ls={'at-rigs':RIG(13500,16000)});ready(p);t=p.inner_text('#tv');ok('over 26,000 pounds is flagged once',t.count('Class A CDL')==1);p.context.close()
     p=go(b,ps=[CH],ls={'at-rigs':RIG(13500,12000)});ready(p);ok('25,500 pounds is not flagged','Class A' not in p.inner_text('#tv'));p.context.close()
+    # 7b editing specs from the Trip tab
+    p=go(b,ps=[CH],ls={'at-rigs':RIG(13500,16000)});ready(p);p.click('[data-rg=l]');p.fill('#in-r','12,500');p.dispatch_event('#in-r','change');p.wait_for_timeout(300);p.click('#rok');p.wait_for_timeout(900);t=p.inner_text('#tv')
+    ok('trailer rating edited from the Trip tab in one sheet','Rated 12,500 pounds' in t and '26,000 pounds as entered, right at the 26,000 limit' in t and 'Class A' not in t and not p.evaluate("document.querySelector('#sheet').open"),t[:900])
+    for k in 'tl':p.click(f'[data-rg={k}]');p.check('#rck');p.click('#rok');p.wait_for_timeout(500)
+    t=p.inner_text('#tv');ok('checked plates are marked and the reminder goes away','from the plates' in t and 'as entered' not in t,t[-700:]);p.click('[data-rg=l]');p.click('[data-s=r][data-d="1"]');p.click('#rok');p.wait_for_timeout(500);t=p.inner_text('#tv');ok('changing a rating clears its plate check and 26,100 is flagged','Not checked against the plate' in t and 'Class A CDL' in t,t[:700])
+    ok('Trip sections keep their side margins',p.evaluate("document.querySelector('[data-rg=t]').getBoundingClientRect().left")>=16)
+    p.click('[data-rg=l]');p.fill('#in-r','12');p.dispatch_event('#in-r','change');p.wait_for_timeout(300);ok('a typo is refused and the old rating kept','Nothing was changed' in p.inner_text('#shb') and p.input_value('#in-r')=='12,600');p.reload();ready(p);ok('specs survive a reload','Rated 12,600 pounds' in p.inner_text('#tv') and not p.errs,p.errs);p.context.close()
+    p=go(b,ps=[CH]);ready(p);p.click('[data-rg=t]');p.fill('#rn','Test truck');p.click('#rok');p.wait_for_timeout(500);ok('a first truck can be added from the Trip tab','Test truck' in p.inner_text('#tv'));p.context.close()
     # 8 weather drives the answer
     d=wx(REAL,ALL,setw(20,90,'Heavy Snow','New snow accumulation of 6 to 10 inches possible.'));p=go(b,ps=[CH],data=d);ready(p);ok('heavy snow everywhere: wait, chains likely',p.evaluate('X.chk().TR.win.v')==2 and 'Chains look likely' in p.inner_text('#tv'));p.context.close()
     dr=copy.deepcopy(REAL);dr['roads']['mt']['roads']=[[a,'dry'] for a,_ in dr['roads']['mt']['roads']]
