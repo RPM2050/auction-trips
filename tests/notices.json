@@ -4,7 +4,6 @@
   "The weigh station is closed",
   "Chain-up area closed",
   "I-90 closed to oversize loads",
-  "County road closed under I-90",
   "I-90 Business Loop closed",
   "The bike trail is closed along I-84",
   "I-90 Exit 154/Adams Rd. overpass (east of George): the overpass is closed due to a hole in the bridge deck. There is currently no estimated time to reopen.",
@@ -56,6 +55,8 @@
  ],
  "01": [
   "Ramp closed. All lanes closed.",
-  "crash with emergency vehicles and blocked lanes"
+  "crash with emergency vehicles and blocked lanes",
+  "Salnave Road is closed under I-90",
+  "Road work on I-90-BR at Main St. All lanes closed."
  ]
 }

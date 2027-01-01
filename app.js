@@ -100,19 +100,28 @@ if(/all (?:[\w-]+ )?traffic (?:must|is being|being|will)|travel (?:is )?not (?:a
 CLO.lastIndex=0;let m;while(m=CLO.exec(q)){const loc=/\b(?:at|near|between|from|to|and|past|by|of|before|after)\s+(?:the\s+)?(?:exits?|mp|mm|milepost|mile)\s*\(?\d+[a-z]?\)?/gi,a=q.slice(0,m.index).replace(loc,' '),z=q.slice(m.index+m[0].length).replace(loc,' '),act=/^(?:block(?:ing|s)|clos(?:ing|es|e)|shut(?:s|ting))$/i.test(m[0])&&!/\bwill\s*$/i.test(a),sub=act?z:a;
 if(/^\s*to (?:\w+ )?(?:oversize|over-?width|wide|pedestrian|bicycl)/i.test(z)||/^\s*no\b|\bno (?:\w+ )?$/i.test(a)||/\bno (?:lane |road |full )?$/i.test(a)){little=1;continue}
 if(/^\s*to (?:all|trucks|trailers|towing|commercial|through|thru|vehicles|traffic)/i.test(z)||/impassable|not passable/i.test(m[0])){v=2;continue}
-const all=/\b(?:all|both)\s+(?:[\w-]+\s+)?(?:lanes|directions|ways|traffic)/i;
+if(/^[^.]*\bon I-\d+-?(?:BR|BL|SPUR)\b/i.test(x))little=1;const all=/\b(?:all|both)\s+(?:[\w-]+\s+)?(?:lanes|directions|ways|traffic)/i;
 if(all.test(sub)&&!/shoulder|ramp/i.test(sub)||(!act&&/^[^,]*\b(?:both|all) (?:directions|ways|lanes)/i.test(z)&&!LITTLE.test(a))){v=Math.max(v,little?1:2);continue}
 if(LITTLE.test(sub)){little=1;continue}
-if(/\bwill (?:be )?(?:fully )?$/i.test(a)){v=Math.max(v,1);continue}
+if(/\bwill (?:be )?(?:fully )?$/i.test(a)||(/[A-Z][a-z]+ (?:Road|Rd|Street|St|Avenue|Ave)\b/.test(a)&&!/\b(?:I|US|SR|MT|OR|ID)[- ]?\d+/.test(a))){v=Math.max(v,1);continue}
 v=Math.max(v,WHOLE.test(sub)||(act&&WHOLE.test(a)&&/^\s*(?:down|$)/i.test(z))?2:1)}}return v},
-/* Ordinary roadwork and lane, ramp or shoulder notices, with nothing said about traffic being stopped */
-minor=(x,ty)=>LITTLE.test(x)||/roadwork|construction|maintenance|rest area|special event|bridge lift/i.test(ty)||/construction|roadwork|road work|maintenance|utility work|paving|guardrail|bridge work|work zone|flagg|mowing|striping|animals|wildlife|pilot car|reopened|re-opened|sand(ing)? operations|plow/i.test(x),
+/* Routine only if EVERY sentence fits one of these whole-sentence forms the states really use. One word never clears a notice.
+   Anything else is shown until you tap Got it. */
+ROUTINE=[/^(?:(?:long term|night ?time|planned|minor|major|emergency) )*(?:road ?construction|construction|bridge (?:work|repair)|utility work|road ?work|paving|maintenance|repairs|workers on roadway|avalanche work|guardrail (?:work|repair)|striping|sign work) on [^.;,]{3,150}$/i,/^emergency maintenance, [^.;]{3,90}$/i,/^(?:\d|one|two|single) (?:left|right|center) lanes? (?:closed|blocked)$/i,/^(?:all|right|left) shoulders? (?:closed|blocked)$/i,/^no lanes (?:closed|blocked)$/i,/^all lanes affected$/i,
+/^the (?:left|right|center) (?:shoulder|lane) (?:of|on) (?:\w+bound )?(?:I|US|SR)[- ]?\d+ (?:is|will be) closed(?: for (?:repairs|roadwork|construction|maintenance))?(?: (?:from|at|near) [^.;,]{3,90})?$/i,/^the lane closure will remain in place through \w+ \d{4}$/i,/^the exit to [^.;,]{3,50} remains open$/i,
+/^(?:activities: )?(?:mandatory speed limit in force|use caution|proceed with caution|animals|watch for (?:animals|wildlife)[^.;]{0,30}|(?:elk|deer) migrating[^.;]{0,20})(?:, (?:mandatory speed limit in force|use caution))*$/i,/^travelers can expect the following: animals until further notice$/i,
+/^traffic impacts: (?:no traffic impacts|no lane closures expected on [^.;,]{3,80}|[^.;,]{0,40}\b(?:lane|ramp|shoulder)(?: and (?:lane|ramp|shoulder))? closures in [^.;,]{3,60})$/i,/^the (?:weigh station|rest area|visitor center|chain-?up area|bike trail) (?:is|at [^.;,]{3,40} is) (?:temporarily )?closed$/i],
+routine=x=>{let t=String(x).replace(/\s+/g,' ').trim();const or=t.match(/^(Traffic impacts: [^.]+)\.(?=.*Estimated delay under 20 minutes)/i);if(or)t=or[1];
+const w=t.match(/Width Restriction: (\d+)/i);if(w&&+w[1]<11)return false;
+t=t.replace(/\b(?:Width|Length|Height|Speed) Restriction: \d+ ?(?:ft|mph)(?: ?\d+ ?in)?/gi,'').replace(/\d{1,2}\/\d{1,2}\/\d{4} \d{1,2}:\d\d [AP]M(?: [MP]T)?(?: to (?=\d))?/g,'.').replace(/(?:(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)[, ]*)+: ?(?:Active all day|Paused all day|\d{1,2}:\d\d [AP]M - \d{1,2}:\d\d [AP]M),?/g,'.').replace(/\(M[PM] \d+\)|\((?:US|I)-[^)]*\)/g,'').replace(/\b(Dr|Rd|St|Ave|Jan|Feb|Mar|Apr|Aug|Sept|Oct|Nov|Dec)\. ?(?=[A-Za-z\d.]|$)/g,'$1 ');
+const q=t.split(/[.\n]+/).map(z=>z.trim()).filter(Boolean);return q.length>0&&q.every(z=>ROUTINE.some(p=>p.test(z)))},
+ackK=x=>{let h=5381;for(const c of String(x))h=(h*33^c.charCodeAt(0))>>>0;return h.toString(36)},acked=x=>!!get('at-ack',{})[ackK(x)],
 WL=e=>/blizzard|ice storm|snow squall|avalanche|extreme|high wind warning|winter storm warning|flash flood warning/i.test(e)?2:/warning|advisory|watch/i.test(e)?1:0;
 /* Everything posted that you'd meet: tm gives the time at a route mile, or null if it's behind you */
-const hazards=(k,tm,st)=>{const now=Date.now(),o=[],add=(v,t,key)=>{const q=o.find(z=>z.key===key);if(!q)o.push({v,t,key});else if(v>q.v)Object.assign(q,{v,t})},t0=st[0]?.[1]??now,put2=(n,x,m,a,z,hot,ty)=>{const t=m==null?t0:tm(m);if(t==null||(a&&a*1000>t+2*H)||(z&&z*1000<t-12*H))return;const g=sev(x),s=Math.max(hot===2||(!g&&!minor(x,ty||''))?1:0,g),by=z&&z*1000<t;
-if(s>1&&!by)add(t<now+24*H||z*1000>=t?2:1,`<b>Closed right now: ${esc(n)}.</b> ${esc(short(x))}`,'c'+n);else if(s)add(1,`<b>${by?'May still be closed':g||hot===2?'Closure notice':'Posted on this drive'}: ${esc(n)}.</b> ${esc(short(x))}`,'c'+n);else if(hot&&t<now+12*H)add(1,`<b>Posted on this drive: ${esc(n)}.</b> ${esc(short(x))}`,'p'+n)};
-evs(k).forEach(e=>{if(e.s==='Montana'&&old(F.mt,24))return;put2(e.n,(/^(Notice|Roadwork|Closure|Crash or incident)$/.test(e.t)?'':e.t+'. ')+(e.x||''),e.m,e.a,e.z,/^Closure$/.test(e.t)?2:/crash|accident|collision|incident/i.test(e.t)?1:0,e.t)});
-if(F?.wa&&!old(F.wa,24))F.wa.alerts.filter(a=>on(k,a)&&!/road report/i.test(a[4])).forEach(a=>{const m=a[8]?spotOn(k,+a[8],+a[9]):[0,null];if(m[0]<15)put2((HN[a[1]]||a[1])+' near milepost '+Math.round(a[2]),a[5]+(a[10]&&a[10]!==a[5]?'. '+a[10]:''),m[1],a[7],a[11],/closure/i.test(a[4])?2:/High/.test(a[3])&&/crash|collision|slide|spun|disabled|blocking/i.test(a[5])?1:0,a[4]+(a[3]==='Low'?' maintenance':''))});
+const hazards=(k,tm,st)=>{const now=Date.now(),o=[],add=(v,t,key)=>{const q=o.find(z=>z.key===key);if(!q)o.push({v,t,key});else if(v>q.v)Object.assign(q,{v,t})},t0=st[0]?.[1]??now,put2=(n,x,m,a,z,hot)=>{const t=m==null?t0:tm(m);if(t==null||(a&&a*1000>t+2*H)||(z&&z*1000<t-12*H))return;const g=sev(x),s=g>1?2:hot===2?Math.max(1,g):routine(x)?0:1,by=z&&z*1000<t;if(s<2&&hot!==2&&acked(x))return;const ok=hot===2?'':` <button type="button" class="ackb" data-ack="${ackK(x)}">Got it</button>`;
+if(s>1&&!by)add(t<now+24*H||z*1000>=t?2:1,`<b>Closed right now: ${esc(n)}.</b> ${esc(short(x))}`,'c'+n);else if(s)add(1,`<b>${by&&g>1?'May still be closed':g||hot===2?'Closure notice':'Posted on this drive'}: ${esc(n)}.</b> ${esc(short(x))}${ok}`,'n'+ackK(x))};
+evs(k).forEach(e=>{if(e.s==='Montana'&&old(F.mt,24))return;put2(e.n,(/^(Notice|Roadwork|Closure|Crash or incident|Incident|Warning)$/.test(e.t)&&e.x?'':e.t+'. ')+(e.x||''),e.m,e.a,e.z,/^Closure$/.test(e.t)?2:/crash|accident|collision|incident/i.test(e.t)?1:0)});
+if(F?.wa&&!old(F.wa,24))F.wa.alerts.filter(a=>on(k,a)&&!/road report/i.test(a[4])).forEach(a=>{const m=a[8]?spotOn(k,+a[8],+a[9]):[0,null];if(m[0]<15)put2((HN[a[1]]||a[1])+' near milepost '+Math.round(a[2]),a[5]+(a[10]&&a[10]!==a[5]?'. '+a[10]:''),m[1],a[7],a[11],/closure/i.test(a[4])?2:/High/.test(a[3])&&1)});
 /* Whole stretches reported closed, even from a report a few hours old */
 const cl=(n,m)=>{const t=tm(m);if(t!=null)add(t<now+24*H?2:1,`<b>Closed right now: ${esc(n)}.</b> Check with the state before you plan on it.`,'c'+n)},at2=q=>T.routes[k].st.find(z=>z[0]===q)?.[1];
 if(F?.wa&&!old(F.wa,24))T.routes[k].wapass.forEach(p=>{const q=F.wa.passes[p];if(q&&at2(p)!=null&&Math.max(rlev(q.road),rule(q))===4)cl(PN[p]||p,at2(p))});
@@ -260,6 +269,7 @@ sheet(w.n,`${pf?`<p class="sm">${pf.e.toLocaleString()} feet${pf.g?`, steepest g
 +`<div class="rows">${DAYS().slice(0,5).map(d=>{const a=per(k,d,1),b=per(k,d,0);return a||b?`<div class="r no"><b>${dn(d,{weekday:'short'})+' '+dn(d,{day:'numeric'})}</b><span class="sm">${a?`Day: ${say(a)}`:''}${a&&b?'<br>':''}${b?`Night: ${say(b)}`:''}</span></div>`:''}).join('')}</div>`)};
 let camu='';const camload=()=>{const i=$('cami');i.hidden=true;$('camp').textContent='Loading\u2026';i.onload=()=>{i.hidden=false;$('camp').textContent=''};i.onerror=()=>{$('camp').textContent='No picture right now. Tap Refresh to try again.'};i.src=camu+'?t='+Date.now()};
 document.addEventListener('click',e=>{const x=e.target.closest('[data-x]');if(x)return x.closest('dialog').close();const a=e.target.closest('a[href^="http"]');if(!a)return;if(a.dataset.i){e.preventDefault();camu=a.dataset.i;const n=a.querySelector('b').textContent;$('camt').textContent=n;$('cami').alt='Latest picture from '+n;$('cam').showModal();document.body.style.overflow='hidden';camload()}else{a.target='_blank';a.rel='noopener'}},true);
+document.addEventListener('click',e=>{const b=e.target.closest('[data-ack]');if(!b)return;e.preventDefault();e.stopPropagation();const o=get('at-ack',{}),n=Date.now();for(const k in o)if(n-o[k]>60*24*H)delete o[k];o[b.dataset.ack]=n;put('at-ack',o);gen++;for(const k in RM)delete RM[k];if($('sheet').open)$('sheet').close();solve();draw()},true);
 $('sheet').onclick=e=>{if(e.target===$('sheet'))$('sheet').close()};$('camr').onclick=camload;['cam','sheet'].forEach(i=>$(i).onclose=()=>{if(i==='cam')$('cami').removeAttribute('src');else spot='';if(!document.querySelector('dialog[open]'))document.body.style.overflow=''});
 
 /* Roads tab */
@@ -512,5 +522,5 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden||root.hidde
 /* The phone may close the page while you're in Google Maps. Pick the drive back up if it was open recently. */
 {const g=saved();if(g?.on&&Date.now()-g.on<12*H)open(false)}
 goSaved=saved;answer()})();
-if(window.PR_TEST)window.PR_TEST({sev,minor,trip,risk,r1,hrAt,clk,ep,lp,conn,slot,inT,PLACES,reasons,cleanT,chk:()=>({Z,cur,TR,TP,F,S,id,home,way,day,by})});
+if(window.PR_TEST)window.PR_TEST({sev,routine,trip,risk,r1,hrAt,clk,ep,lp,conn,slot,inT,PLACES,reasons,cleanT,chk:()=>({Z,cur,TR,TP,F,S,id,home,way,day,by})});
 }
