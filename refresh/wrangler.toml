@@ -1,0 +1,9 @@
+name = "pass-runner-refresh"
+main = "worker.js"
+compatibility_date = "2026-10-01"
+workers_dev = false
+preview_urls = false
+[triggers]
+crons = ["*/20 * * * *"]
+[observability]
+enabled = true
