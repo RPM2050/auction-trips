@@ -5,7 +5,7 @@ ROOT=HERE.parent;H1=3600_000;res=[]
 def ok(n,c,x=''):
     res.append(bool(c));print('PASS' if c else 'FAIL',n,'' if c else x)
 HOOK='window.PR_TEST=x=>{window.X=x}'
-CH={'i':'r1','k':'chehalis','n':'Yard','ph':'360-555-0100','nt':'ID','ap':1,'d':'2027-01-04','e':'2027-01-04','a':8,'b':16,'m':60,'wk':1}
+CH={'i':'r1','k':'chehalis','n':'Example yard','ph':'360-555-0100','nt':'ID','ap':1,'d':'2027-01-04','e':'2027-01-04','a':8,'b':16,'m':60,'wk':1}
 WG={**CH,'i':'r2','k':'washougal','ap':0,'d':'2027-01-04','e':'2027-01-05','a':9}
 RIG=lambda a,b:{'t':[{'i':'ra','n':'Truck','m':8.5,'g':52,'r':a}],'l':[{'i':'rb','n':'Trailer','r':b,'e':None}],'s':'ra','ls':'rb'}
 T0=REAL['at']

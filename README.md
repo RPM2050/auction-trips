@@ -1,17 +1,29 @@
 # Pass Runner
 
-Test copy. A phone-friendly page for planning auction drives with a trailer: safest route, stops, roads, cameras and forecast.
+A phone-friendly page for planning drives with a trailer: safest route, pickups, stops, roads, cameras and forecast.
 
 - `index.html` – layout and look
-- `app.js` – how it works, shared by every trip
+- `app.js` – how it works, shared by every trip. The Trip section plans the whole run: drive out, pickups, overnight, drive home
 - `trips/places.js` – stops and cameras shared by every trip
 - `trips/<city>.js` – one file per destination: its routes, map lines and links
+- `sw.js` – saves the app for use with no signal. New files the app needs go in its `CORE` list
 - `helper/roads.py` – copies Washington, Montana, Idaho, Oregon and Utah road reports to the `data` branch. It needs the repository secrets `IDAHO_KEY`, `OREGON_KEY` and `UTAH_KEY`
+- `tests/` – see below
+
+## Branches
+
+- `main` is the live app. Anything pushed there goes live, so only tested releases the owner approved go there.
+- `dev` is where work happens. Its pages say "Preview, not live".
+- `data` holds road reports only. The helper writes it.
+
+## Tests
+
+`python3 tests/test_app.py` runs the real page on saved weather and road reports with the clock frozen. It needs Python Playwright with Chromium. `python3 tests/capture.py` saves a new set of real reports; the dates in the tests go with the saved set, so change them together.
 
 ## Adding a city
 
 1. Make `trips/<city>.js` like `trips/chehalis.js` (stops and routes, then map lines and a saved forecast).
-2. Add one `<script>` line for it in `index.html`, above `app.js`.
+2. Add one `<script>` line for it in `index.html`, above `app.js`, and its name in `sw.js`.
 3. If it runs through a state the helper doesn't cover yet, add that state's road report to `helper/roads.py`, or list its 511 site under `links`.
 
 After changing `app.js` or a trip file, raise its `?v=` number in `index.html` so phones pick it up.
