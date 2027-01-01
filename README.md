@@ -31,4 +31,4 @@ After changing `app.js` or a trip file, raise its `?v=` number in `index.html` s
 No personal details, dates, lots or pickup information go in this repository; it is public.
 
 ## Road report refresh
-`refresh/` is a small Cloudflare Worker that asks GitHub to run the Road helper when the reports are over 25 minutes old. Not switched on yet. Test it with `node refresh/test.mjs`.
+`refresh/` is a small Cloudflare Worker that asks GitHub to run the Road helper when the reports are over 40 minutes old. Not switched on yet. Test it with `node refresh/test.mjs`.

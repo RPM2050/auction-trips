@@ -107,6 +107,37 @@ with sync_playwright() as pw:
     p.click('#twt');p.fill('#lw-at','40');p.click('#lwk');p.wait_for_timeout(200);ok('a bad weight is refused and the old one kept','Nothing was changed' in p.inner_text('#shb') and p.input_value('#lw-at')=='13,400');p.click('#lwx');p.wait_for_timeout(300);p.click('#lwk');p.wait_for_timeout(400);ok('weights clear for a new load','Not weighed yet' in p.inner_text('#tv') and 'Too heavy' not in TX())
     p.click('[data-rg=l]');p.fill('#in-e','3000');p.click('#rok');p.wait_for_timeout(300);p.click('#twt');p.fill('#lw-ld','4,500');p.click('#lwk');p.wait_for_timeout(400);ok('load plus empty weight gives a marked estimate','Trailer about 7,500 pounds' in p.inner_text('#tv'));p.click('#trg');p.locator('[data-pt]').nth(1).click();p.click('#sheet [data-x]');p.wait_for_timeout(400);ok('another truck does not borrow these weights','Not weighed yet' in p.inner_text('#tv'));ok('no script errors in vehicles and weights',not p.errs,p.errs);p.context.close()
     p=go(b,ps=[CH],ls={'at-rigs':{**RIG(13500,12500),'w':4000}});ready(p);ok('a load weight saved by the older version carries over',p.evaluate("JSON.parse(localStorage['at-rigs'])")is not None and not p.errs);p.click('#twt');ok('and shows as the load',p.input_value('#lw-ld')=='4,000',p.input_value('#lw-ld'));p.context.close()
+    # 7d what PR-03 found in the weights
+    def rg(a,b,e=None,**w):
+        g=RIG(a,b);g['l'][0]['e']=e;g.update(w);return g
+    def op(g):
+        p=go(b,ps=[CH],ls={'at-rigs':g});ready(p);return p
+    W=lambda p:p.inner_text('#lwr')
+    def put(p,k,v):p.fill('#lw-'+k,v);p.keyboard.press('Tab');p.wait_for_timeout(150)
+    p=op(rg(13500,12500,4200));p.click('#twt');put(p,'ld','9000');ok('unknown truck weight: no all clear, says what is missing','Neither' not in W(p) and 'Missing the truck’s loaded weight' in W(p),W(p));put(p,'at','9000');ok('everything known but over: still says over','Over by 700' in W(p),W(p))
+    p.click('#lwx');p.wait_for_timeout(150);put(p,'ld','4000');put(p,'at','11000');put(p,'al','8200');p.click('#lws');p.wait_for_timeout(150);ok('full check on a scale gives the all clear','Neither is over 26,000' in W(p) and 'about' not in W(p) and 'changed since' not in W(p),W(p))
+    put(p,'ld','9000');ok('a heavier load ends the scale reading and uses the heavier number',not p.is_checked('#lws') and 'changed since you weighed' in W(p) and 'about 13,200' in W(p) and 'Over by 700' in W(p),W(p));p.click('#lwk');p.wait_for_timeout(400);ok('and the plan headline says too heavy','Too heavy. Lighten it first' in p.inner_text('#tv .sign'),p.inner_text('#tv .sign')[:200])
+    p.click('#twt');p.click('#lws');p.wait_for_timeout(150);ok('ticking the scale again confirms the reading','8,200 pounds loaded' in W(p) and p.is_checked('#lws'),W(p));p.click('#lwk');p.click('[data-rg=l]');p.fill('#in-e','9500');p.click('#rok');p.wait_for_timeout(200);p.click('#twt');ok('empty weight above the loaded one is flagged','less than the trailer weighs empty' in W(p) and not p.is_checked('#lws'),W(p))
+    p.fill('#lw-at','999999');p.click('#lwk');p.wait_for_timeout(200);ok('bad number: stays open with a message',p.is_visible('#lwk') and 'Nothing was changed' in p.inner_text('#shb'));p.click('#lwk');p.wait_for_timeout(300);ok('second Done closes',not p.evaluate("document.getElementById('sheet').open"))
+    p.click('#twt');[ (put(p,'ld',v),ok('load box refuses '+v,'Nothing was changed' in p.inner_text('#shb') and p.input_value('#lw-ld')=='9,000')) for v in ('1e4','12-500','-900')];put(p,'ld','8,000 lbs');ok('load box takes commas and lbs',p.input_value('#lw-ld')=='8,000');p.context.close()
+    p=op(rg(13500,12500));p.click('#twt');put(p,'at','13700');p.click('#lwk');p.wait_for_timeout(400);x=p.inner_text('#tv');ok('truck only: tile names it, and an estimate says about','Truck about 13,700 pounds. Trailer not weighed yet' in x and 'the truck is about 200 pounds over' in p.evaluate("document.querySelector('#tv').textContent"),x[:1500])
+    sel=lambda:p.evaluate("(g=>[g.s,g.t.length])(JSON.parse(localStorage['at-rigs']))");p.click('#trg');p.click('[data-add=t]');p.fill('#rn','Second');p.click('#rok');p.wait_for_timeout(150);a=sel();p.click('[data-add=t]');p.click('#rdel');p.click('#rdel');p.wait_for_timeout(150);ok('add then remove keeps the truck you had picked',sel()==a,[a,sel()]);p.click('[data-add=t]');p.click('#rok');p.wait_for_timeout(150);ok('add then Done with nothing entered leaves nothing',sel()==a,[a,sel()]);p.context.close()
+    g=rg(13500,12500,4000,w=5000);g['ls']=None;p=op(g);ok('no trailer picked: no weights row',not p.query_selector('#twt'));p.click('#trg');p.click('#rwt');ok('and it asks for a trailer','Pick a truck and a trailer first' in p.inner_text('#shb'));p.click('[data-pl=rb]');p.wait_for_timeout(200);p.click('#rwt');ok('an older saved load waits for the trailer',p.input_value('#lw-ld')=='5,000',p.input_value('#lw-ld'));p.context.close()
+    g=rg(13500,12500);g['a']={'ra+rb':{'ld':'<img src=x onerror=window.PWN=1>','at':'x','al':7000,'lk':'<b>','wd':'<i>'},'__proto__':{'ld':1}};p=op(g);p.click('#twt');ok('tampered weights are dropped, good ones kept',p.evaluate('window.PWN')is None and p.input_value('#lw-ld')=='' and p.input_value('#lw-al')=='7,000' and not p.errs,p.errs);p.context.close()
+    # 7e road update monitor
+    def rr(**k):
+        d=copy.deepcopy(REAL);R=d['roads'];now=T0//1000;R['made']=now-k.get('m',10)*60
+        for c in('wa','mt','id','or','ut'):R[c]['got']=now-k.get(c,k.get('m',10))*60
+        return d
+    def ra(h='#trip',**k):
+        p=go(b,h,ps=[CH],data=rr(**k));ready(p);x=(p.inner_text('#ra'),p.get_attribute('#ra','class'));p.click('#ra');y=p.inner_text('#shb');ok('monitor: no script errors',not p.errs,p.errs);p.context.close();return x+(y,)
+    x=ra();ok('fresh: says when',x[0]=='Roads updated 10 minutes ago' and x[1]=='ra' and 'Oregon:' in x[2],x)
+    x=ra(m=120);ok('two hours: running late, yellow','running late' in x[0] and 'v1' in x[1],x)
+    x=ra(m=200);ok('over three hours: stopped, red','have stopped' in x[0] and 'Call 511' in x[0] and 'v2' in x[1],x)
+    x=ra(wa=400);ok('one state behind in a fresh file is named','Washington' in x[0] and 'v1' in x[1],x)
+    x=ra(ut=400);ok('a state off this trip does not raise the alarm',x[1]=='ra' and 'Utah' in x[2],x)
+    x=ra(m=10,wa=400,mt=400,id=400,**{'or':400});ok('every state behind in a fresh file: red','v2' in x[1],x)
+    x=ra(m=-60);ok('a time in the future is not called fresh','looks wrong' in x[0],x)
     # 8 weather drives the answer
     d=wx(REAL,ALL,setw(20,90,'Heavy Snow','New snow accumulation of 6 to 10 inches possible.'));p=go(b,ps=[CH],data=d);ready(p);ok('heavy snow everywhere: wait, chains likely',p.evaluate('X.chk().TR.win.v')==2 and 'Chains look likely' in p.inner_text('#tv'));p.context.close()
     dr=copy.deepcopy(REAL);dr['roads']['mt']['roads']=[[a,'dry'] for a,_ in dr['roads']['mt']['roads']]
