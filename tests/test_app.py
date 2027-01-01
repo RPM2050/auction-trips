@@ -169,6 +169,21 @@ with sync_playwright() as pw:
     p=go(b,ps=[CH],data=rr(m=40));ready(p);p.context.set_offline(True);p.evaluate("dispatchEvent(new Event('offline'))");p.evaluate("location.hash='#drive'");p.wait_for_timeout(1500);ok('offline with the page open: says the phone cannot get reports','can’t get new road reports' in p.inner_text('#ra'),p.inner_text('#ra'));p.context.close()
     p=go(b,ps=[]);p.wait_for_timeout(5000);ok('no pickups: counts the states for the picked city','Roads updated' in p.inner_text('#ra') or 'late' in p.inner_text('#ra'));p.context.close()
     g=rg(13500,12500,4200);g['a']={'ra+rb':{'ld':4000,'at':11000,'al':8200,'sc':1,'lk':'4000|4200','wd':T0}};p=op(g);p.click('#twt');put(p,'ld','9000');p.click('#lws');p.wait_for_timeout(200);ok('re-ticking the scale keeps a warning when the numbers disagree','These don’t agree' in W(p) and '13,200' in W(p),W(p));p.click('#lwk');p.wait_for_timeout(500);ok('and the plan still warns','Check the trailer' in p.evaluate("document.querySelector('#tv').textContent"));p.context.close()
+    # 7g last known bad roads, junk rows, the drive screen
+    def slick(m):
+        d=clear(rr(m=m))
+        for q in d['roads']['mt']['roads']:q[1]='icy'
+        return d
+    def pl(d,h='#trip'):
+        p=go(b,h,ps=[CH],data=d);ready(p);v=p.evaluate("(r=>[r.win.L[0].z.dep,r.win.v])(X.chk().TR)");x=p.evaluate("document.querySelector('#tv').textContent");p.context.close();return v,x
+    a,_=pl(slick(10));c,x=pl(slick(240));ok('reports lost after slick roads: the plan does not move to a worse time',a[0]==c[0] and c[1]>=1,[a,c]);ok('and it says what was last reported and when','It was slick when last reported' in x and '4 hours ago' in x,x[:1500])
+    c2,x=pl(slick(25*60));ok('after a day the old report is dropped, still not green','when last reported' not in x and c2[1]>=1,[c2])
+    d=rr()
+    for c0 in('mt','id','or','ut'):d['roads'][c0]['roads'][:0]=[None,5,['x'],[1,None,None,None,None,None,None]];d['roads'][c0]['events'][:0]=[None,3,[1]]
+    d['roads']['wa']['alerts'][:0]=[None,7,[1]];d['roads']['wa']['passes']['blewett']=None
+    p=go(b,ps=[CH],data=d);ready(p);ok('junk rows are skipped and the plan still loads',p.query_selector('#tv .big') is not None and not p.errs and p.get_attribute('#ra','class')=='ra',p.errs);p.evaluate("location.hash='#roads'");p.wait_for_timeout(800);ok('and the Roads tab',not p.errs,p.errs);p.context.close()
+    p=go(b,'#drive',data=rr(m=200));p.wait_for_selector('[data-go=start]',timeout=40000);p.click('[data-go=start]');p.wait_for_timeout(2500);x=p.inner_text('#go-msg');ok('drive screen: stopped reports are red and said once','stop' in p.get_attribute('#go-msg','class').split() and x.count('511')==1,[x,p.get_attribute('#go-msg','class')]);p.context.close()
+    d=rr(**{'or':300});p=go(b,'#drive',data=d);p.wait_for_selector('#al li',timeout=40000);p.wait_for_timeout(3000);x=p.inner_text('#al');ok('an Oregon gap is listed once',x.count('No current')<=1,x);p.context.close()
     # 8 weather drives the answer
     d=wx(REAL,ALL,setw(20,90,'Heavy Snow','New snow accumulation of 6 to 10 inches possible.'));p=go(b,ps=[CH],data=d);ready(p);ok('heavy snow everywhere: wait, chains likely',p.evaluate('X.chk().TR.win.v')==2 and 'Chains look likely' in p.inner_text('#tv'));p.context.close()
     dr=copy.deepcopy(REAL);dr['roads']['mt']['roads']=[[a,'dry'] for a,_ in dr['roads']['mt']['roads']]
