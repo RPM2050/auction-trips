@@ -68,6 +68,21 @@ with sync_playwright() as pw:
         for k in HI:d['wx'][U(k,'a')]=al(e,*a)
     case(b,'B2 Blizzard Warning',lambda d:setal(d,'Blizzard Warning'),'Blizzard Warning',lvl=2);case(b,'B2 Winter Weather Advisory',lambda d:setal(d,'Winter Weather Advisory'),'Winter Weather Advisory')
     d=clean();setal(d,'Blizzard Warning',-36000,-60);p=go(b,d,[P()]);done(p);ok('an alert that has ended doesn’t count',TV(p).startswith('Looks good'),TV(p));p.context.close()
+    # closure wording: real notices and invented ones, by how bad they are
+    T=json.loads((HERE/'notices.json').read_text());bad=[]
+    d=clean();p=go(b,d,[P()]);done(p)
+    for k,xs in T.items():
+        for x in xs:
+            v=p.evaluate('x=>X.sev(x)',x)
+            if str(v) not in k:bad.append((k,v,x))
+    ok(f'closure notices graded right ({sum(map(len,T.values()))} of them)',not bad,bad);p.context.close()
+    idc=lambda x,a,z:['9','I-90','closures',x,S-600,a,z,47.617,-116.53,False]
+    case(b,'R1 Washington closure with no map position',lambda d:d['roads']['wa']['alerts'].append([1,'090',250,'Highest','Closure','I-90 is closed between Exit 220 and Exit 245 due to blowing snow.',S-600,S-3600,None,None,'',0]),'Closed right now')
+    case(b,'R2 closure due to reopen just before you get there',lambda d:d['roads']['id']['events'].append(idc('Crash on I-90. All lanes closed.',S-3600,S+2*3600)),'May still be closed|Closed right now')
+    case(b,'R3 pass report posted 78 hours ago in a fresh file',lambda d:[q.__setitem__('t',S-78*3600) for q in d['roads']['wa']['passes'].values()],'road report from Snoqualmie',ps=[P(a=20)],tour={'pin':{'out':['snoq',1798898400000,False],'home':None}})
+    def nf(d):
+        for k in HI:d['wx'][U(k,'a')]=al('Blizzard Warning',-3600,3600);q=d['wx'][U(k,'a')]['features'][0]['properties'];q['expires']=q['ends'];q['ends']=None
+    case(b,'R4 storm warning with no end time',nf,'Blizzard Warning')
     # B3
     case(b,'B3 blizzard counts as snow',lambda d:setw(d,HI,20,90,'Blizzard','New snow accumulation of 10 to 14 inches possible.'),'chains look likely',lvl=2);case(b,'B3 blowing snow',lambda d:setw(d,HI,20,0,'Areas Of Blowing Snow'),'snow')
     # B4
