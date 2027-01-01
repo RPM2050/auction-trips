@@ -18,7 +18,7 @@ A phone-friendly page for planning drives with a trailer: safest route, pickups,
 
 ## Tests
 
-`python3 tests/test_app.py` runs the real page on saved weather and road reports with the clock frozen. It needs Python Playwright with Chromium. `python3 tests/capture.py` saves a new set of real reports; the dates in the tests go with the saved set, so change them together.
+`python3 tests/test_app.py` runs the real page on saved weather and road reports with the clock frozen. `python3 tests/test_safety.py` starts from perfect weather, adds one fault at a time, and checks the headline never stays green. Both must pass before a release. They need Python Playwright with Chromium. `python3 tests/capture.py` saves a new set of real reports; the dates in the tests go with the saved set, so change them together.
 
 ## Adding a city
 

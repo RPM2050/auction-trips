@@ -90,7 +90,7 @@ with sync_playwright() as pw:
     p=go(b,ps=[CH],down=('wx','roads'));p.wait_for_function("()=>document.querySelector('#tv .big')",timeout=90000);t=p.inner_text('#tv');ok('nothing loads: says so and gives no all-clear','didn’t load' in t and 'Looks good' not in t and 'No forecast yet' in t,t[:300]);p.context.close()
     d=copy.deepcopy(REAL)
     for k in('wa','mt','id','or'):d['roads'][k]['got']-=5*3600
-    p=go(b,ps=[CH],data=d);ready(p);ok('five hour old road reports are called out','No current state road report' in p.inner_text('#tv'));p.context.close()
+    p=go(b,ps=[CH],data=d);ready(p);ok('five hour old road reports are called out','Road reports are missing or old' in p.inner_text('#tv') and p.evaluate('X.chk().TR.win.v')>=1);p.context.close()
     # 10 plan change after new reports
     p=go(b,ps=[CH]);ready(p);n=wx(REAL,ALL,setw(20,90,'Heavy Snow','New snow accumulation of 6 to 10 inches possible.'));p.context.box[0]=n
     p.clock.fast_forward(17*60*1000);p.wait_for_timeout(9000);t=p.inner_text('#tv');ok('refreshes by itself and says the plan changed','The plan changed' in t and 'to wait' in t,t[:400]);p.context.close()
