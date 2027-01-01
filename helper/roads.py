@@ -5,7 +5,6 @@ import base64, html, json, os, re, sys, time, urllib.error, urllib.request
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 from zoneinfo import ZoneInfo
-from health import quality, winter
 
 WA = os.environ.get('WA_BASE', 'https://data.wsdot.wa.gov/mobile')
 MT = os.environ.get('MT_BASE', 'https://mt.cdn.iteris-atis.com')
@@ -209,20 +208,9 @@ def build(old):
     """Never raises. A state that fails keeps its old copy and old time."""
     d, bad = {'made': int(time.time())}, []
     for k, f in (('wa', washington), ('mt', montana), ('id', idaho), ('or', oregon), ('ut', utah)):
-        try:
-            new = f(); now = time.time(); limit = 24 * 7 if winter(now) else 24 * 120
-            if k == 'wa':
-                # Drop only a pass that is blank, old or broken. The closures and the other passes still count, and the app names a missing pass.
-                for p, v in list(new['passes'].items()):
-                    if not v.get('t') or now - v['t'] > limit * 3600 or v['t'] > now + 3600 or (winter(now) and not v.get('road', '').strip()):
-                        del new['passes'][p]; bad.append('Washington: %s came back blank, old or misdated and was left out' % p)
-                if not new['passes']: new['passes'] = {'none': {'t': 0, 'temp': None, 'elev': None, 'road': '', 'sky': '', 'rules': []}}
-            else:
-                wrong = quality(k, new, now, limit, least=1)
-                if wrong: raise ValueError('came back %s, so it was not used' % wrong)
-            d[k] = {'got': int(time.time()), **new}
+        try: d[k] = {'got': int(time.time()), **f()}
         except Exception as e: bad.append('%s: %s' % (k, e)); d[k] = old.get(k)
-    states = sum(1 for b in bad if 'left out' not in b)
+    states = len(bad)
     try: d['gas'] = {'got': int(time.time()), **gas()}
     except Exception as e: bad.append('gas: %s' % e); d['gas'] = old.get('gas')
     return d, bad, states
