@@ -22,5 +22,24 @@ with sync_playwright() as pw:
     block=[1];p=page(b,ROOT,ls=LS,hash='#pack');p.route('**/gridpoints/'+FU+'/hourly',lambda r:r.abort() if block[0] else r.fallback());p.evaluate("location.hash='#drive'");p.reload();settle(p)
     q=p.locator(L+':has-text("Lookout")');block[0]=0;q.click();p.wait_for_timeout(1500);h=p.locator('#shb p:has-text("be here")').inner_text();p.click('#sheet [data-x]');p.wait_for_timeout(300);a=q.locator('.wx').inner_text().replace('\n',' ')
     ok('an hourly forecast that arrives on tap updates the list too',same(a,h),[a,h]);ok('and the rough guess warning goes away','hour by hour forecast for Lookout' not in p.inner_text('#al'));ok('no script errors after a late forecast',not p.errs,p.errs);p.context.close()
+    # an hourly copy too old to use is never shown as the hour you cross, and a tap asks for a new one
+    import copy
+    block[0]=1;n=[0];p=page(b,ROOT,ls=LS,hash='#pack')
+    def old(q):
+        if block[0]==2:n[0]+=1;return q.fallback()
+        return q.fallback()
+    p.evaluate("location.hash='#drive'");p.reload();settle(p);p.clock.fast_forward(10*3600*1000);p.route('**/hourly',lambda q:(n.__setitem__(0,n[0]+1),q.abort()) if block[0] else q.fallback());p.evaluate("()=>dispatchEvent(new Event('online'))");p.wait_for_timeout(16000)
+    q=p.locator(L+':has-text("Lookout")');q.click();p.wait_for_timeout(600);h=p.locator('#shb p:has-text("be here")').inner_text();m=p.locator('#shb .hr .me');ok('an old hourly copy is never marked as your crossing',m.count()==0 or deg(h)[0]+'°' in m.inner_text(),[h,m.all_inner_texts()]);p.click('#sheet [data-x]')
+    block[0]=0;q.click();p.wait_for_timeout(1500);h=p.locator('#shb p:has-text("be here")').inner_text();m=p.locator('#shb .hr .me');ok('and a tap gets a fresh one',m.count()==1 and deg(h)[0]+'°' in m.inner_text(),[h,m.all_inner_texts()]);p.context.close()
+    # if the best time moves, it says so; quick taps ask once
+    p=page(b,ROOT,ls={'at-trip':'chehalis'},hash='#pack');block[0]=1;c=[0]
+    def one(q):
+        if block[0]:return q.abort()
+        c[0]+=1;d=copy.deepcopy(REAL['wx']['/gridpoints/'+FU+'/hourly'])
+        for z in d['properties']['periods']:
+            if z['startTime'][:10] in('2027-01-01','2027-01-02'):z.update(temperature=15,probabilityOfPrecipitation={'value':95},shortForecast='Blizzard')
+        q.fulfill(status=200,headers={'access-control-allow-origin':'*'},content_type='application/json',body=json.dumps(d))
+    p.route('**/gridpoints/'+FU+'/hourly',one);p.evaluate("location.hash='#drive'");p.reload();settle(p);t0=p.inner_text('#ans .legs')
+    block[0]=0;p.evaluate("()=>{for(let i=0;i<6;i++)document.querySelector('#steps [data-k=lookout]').click()}");p.wait_for_timeout(1800);ok('quick taps ask for the forecast once',c[0]==1,c);t1=p.evaluate("()=>document.querySelector('#ans .legs').innerText");ok('a moved departure is announced on the stop and on the drive',t0!=t1 and 'New forecast for Lookout' in p.inner_text('#shb') and 'New forecast for Lookout' in p.evaluate("()=>document.getElementById('ans').innerText"),[t0,t1]);ok('no script errors after that',not p.errs,p.errs);p.context.close()
     b.close()
 print(sum(res),'of',len(res),'passed');sys.exit(not all(res))
