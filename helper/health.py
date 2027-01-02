@@ -26,6 +26,7 @@ def quality(c, s, now, limit=None, least=None):
         if not isinstance(s.get('alerts'), list): return 'missing'
         for k in ('snoqualmie', 'white') if winter(now) else ():
             q = p.get(k)
+            if q is None: return 'nopass'
             if not isinstance(q, dict) or not isinstance(q.get('road'), str) or not num(q.get('t')): return 'broken'
             if not q['road'].strip() and winter(now): return 'blank'
             if q['t'] > now + H: return 'clock'
@@ -57,7 +58,7 @@ def look(d, now):
             if q: out[c] = (q, got)
     return out
 
-WHY = {'missing': 'no data at all', 'broken': 'data that makes no sense', 'clock': 'a time in the future', 'thin': 'far fewer roads than normal',
+WHY = {'missing': 'no data at all', 'nopass': 'no report for Snoqualmie or White Pass', 'broken': 'data that makes no sense', 'clock': 'a time in the future', 'thin': 'far fewer roads than normal',
        'blank': 'roads with no conditions listed', 'undated': 'roads with no report times', 'frozen': 'the same old reports over and over'}
 
 def lost(now, mem):
@@ -77,7 +78,7 @@ def decide(d, now, mem):
     bad = look(d, now) if isinstance(d, dict) else {'all': ('unreadable', 0)}
     fp = mem.pop('mtlist', {}); mt = d.get('mt') if isinstance(d, dict) else None; sig = zlib.crc32(json.dumps(mt.get('roads')).encode()) if isinstance(mt, dict) else 0
     fp = fp if fp.get('sig') == sig and num(fp.get('at')) and fp['at'] <= now else {'sig': sig, 'at': int(now)}
-    if 'mt' not in bad and 'all' not in bad and winter(now) and now - fp['at'] > 72 * H: bad['mt'] = ('frozen', fp['at'])
+    if 'mt' not in bad and 'all' not in bad and winter(now) and now - fp['at'] > (240 if all(isinstance(r, list) and r[1:2] == ['dry'] for r in mt['roads']) else 72) * H: bad['mt'] = ('frozen', fp['at'])
     stopped = 'all' in bad or len(bad) == len(NAMES)
     keys = ['all'] if stopped else sorted(bad)
     new = {'mtlist': fp}

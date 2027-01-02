@@ -33,42 +33,63 @@ def plain(s, n=400):
 def ms(s):
     m = re.search(r'\((\d+)', s or ''); return int(m[1]) // 1000 if m else 0
 
+def both(roads, events, a='roads', b='events'):
+    """Fetch the two halves on their own. If one fails, the other still counts, and "failed" says what went wrong."""
+    out, failed = {}, {}
+    for k, f in ((a, roads), (b, events)):
+        try: out[k] = f()
+        except Exception as e: failed[k] = '%s: %s' % (type(e).__name__, str(e)[:120]) if not isinstance(e, ValueError) else str(e)[:160]
+    if failed: out['failed'] = failed
+    return out
+
 def washington():
-    raw, _ = get(WA + '/MountainPassConditions.js'); rows = json.loads(raw)['GetMountainPassConditionsResult']['PassCondition']
-    out = {}
-    for p in rows:
-        for want, key in PASSES.items():
-            if p['MountainPassId'] == want or (isinstance(want, str) and p['MountainPassName'].startswith(want)):
-                t = datetime(*p['DateUpdated'][:5], tzinfo=ZoneInfo('America/Los_Angeles'))
-                out[key] = {'t': int(t.timestamp()), 'temp': p.get('TemperatureInFahrenheit'), 'elev': p.get('ElevationInFeet'), 'road': plain(p.get('RoadCondition')), 'sky': plain(p.get('WeatherCondition')),
-                            'rules': [[p[k]['TravelDirection'], plain(p[k]['RestrictionText'])] for k in ('RestrictionOne', 'RestrictionTwo') if p.get(k)]}
-    if 'snoqualmie' not in out or 'white' not in out: raise ValueError('Snoqualmie or White Pass is missing')
-    raw, _ = get(WA + '/HighwayAlerts.js'); items = json.loads(raw)['alerts']['items']
-    al, now = [], time.time()
-    for a in items:
-        r, loc = a.get('StateRouteId'), a.get('StartRoadwayLocation') or {}
-        mp = loc.get('MilePost')
-        if r not in ROADS or not isinstance(mp, (int, float)) or not ROADS[r][0] <= mp <= ROADS[r][1]: continue
-        if a.get('EventCategory') == 'Rest Area' or (ms(a.get('EndTime')) and ms(a.get('EndTime')) < now): continue
-        al.append([a['AlertID'], r, mp, a.get('Priority') or '', a.get('EventCategory') or '', plain(a.get('HeadlineDescription'), 1500), ms(a.get('LastUpdatedTime')), ms(a.get('StartTime')), loc.get('Latitude'), loc.get('Longitude'), plain(a.get('ExtendedDescription'), 1200), ms(a.get('EndTime'))])
-    return {'passes': out, 'alerts': sorted(al, key=lambda x: (['Highest', 'High', 'Moderate', 'Low'] + [x[3]]).index(x[3]))}
+    def passes():
+        raw, _ = get(WA + '/MountainPassConditions.js'); out = {}
+        for p in json.loads(raw)['GetMountainPassConditionsResult']['PassCondition']:
+            # One odd pass is skipped, never the whole state
+            try:
+                for want, key in PASSES.items():
+                    if p['MountainPassId'] == want or (isinstance(want, str) and p['MountainPassName'].startswith(want)):
+                        try: t = int(datetime(*p['DateUpdated'][:5], tzinfo=ZoneInfo('America/Los_Angeles')).timestamp())
+                        except Exception: t = 0
+                        out[key] = {'t': t, 'temp': p.get('TemperatureInFahrenheit'), 'elev': p.get('ElevationInFeet'), 'road': plain(p.get('RoadCondition')), 'sky': plain(p.get('WeatherCondition')),
+                                    'rules': [[(p[k].get('TravelDirection') or ''), plain(p[k].get('RestrictionText'))] for k in ('RestrictionOne', 'RestrictionTwo') if p.get(k)]}
+            except Exception as e: print('::warning::Skipped one Washington pass: %s' % type(e).__name__)
+        return out
+    def alerts():
+        raw, _ = get(WA + '/HighwayAlerts.js'); items = json.loads(raw)['alerts']['items']
+        al, now = [], time.time()
+        for a in items:
+            try:
+                r, loc = a.get('StateRouteId'), a.get('StartRoadwayLocation') or {}
+                mp = loc.get('MilePost')
+                if r not in ROADS or not isinstance(mp, (int, float)) or not ROADS[r][0] <= mp <= ROADS[r][1]: continue
+                if a.get('EventCategory') == 'Rest Area' or (ms(a.get('EndTime')) and ms(a.get('EndTime')) < now): continue
+                al.append([a['AlertID'], r, mp, a.get('Priority') or '', a.get('EventCategory') or '', plain(a.get('HeadlineDescription'), 1500), ms(a.get('LastUpdatedTime')), ms(a.get('StartTime')), loc.get('Latitude'), loc.get('Longitude'), plain(a.get('ExtendedDescription'), 1200), ms(a.get('EndTime'))])
+            except Exception as e: print('::warning::Skipped one Washington alert: %s' % type(e).__name__)
+        return sorted(al, key=lambda x: (['Highest', 'High', 'Moderate', 'Low'] + [x[3]]).index(x[3]))
+    return both(passes, alerts, 'passes', 'alerts')
 
 def montana():
-    kml, when = get(MT + '/kml/mdt_conditions.kml')
-    if when and (datetime.now(timezone.utc) - when).total_seconds() > 3 * 3600: raise ValueError('Montana file is old: %s' % when)
-    found, total = {}, 0
-    for p in kml.split('<Placemark')[1:]:
-        m = re.search(r'<name>\s*([a-z_,]+)\s+(\d+)\s*</name>', p)
-        if not m: continue
-        total += 1
-        if m[2] in STRETCH: found[m[2]] = m[1]
-    if total < 300: raise ValueError('Only %d stretches in the Montana file' % total)
-    if len(found) < len(STRETCH) * .7: raise ValueError('Only %d of our %d Montana stretches found' % (len(found), len(STRETCH)))
-    ev, raw = [], json.loads(get(MT + '/geojson/icons/metadata/icons.events.geojson')[0])
-    for f in raw['features']:
-        lon, lat = map(float, f['geometry']['coordinates'][:2]); p = f['properties']
-        if -116.1 < lon < -108.2 and 44.4 < lat < 48.2: ev.append([str(p.get('event_id')), plain(p.get('headline')) or 'Notice', plain(p.get('location_description')), plain(p.get('report')), int(p.get('last_update') or 0), round(lat, 3), round(lon, 3)])
-    return {'roads': [[STRETCH[k], found[k]] for k in STRETCH if k in found], 'events': ev}
+    def roads():
+        kml, when = get(MT + '/kml/mdt_conditions.kml')
+        if when and (datetime.now(timezone.utc) - when).total_seconds() > 3 * 3600: raise ValueError('Montana file is old: %s' % when)
+        found, total = {}, 0
+        for p in kml.split('<Placemark')[1:]:
+            m = re.search(r'<name>\s*([a-z_,]+)\s+(\d+)\s*</name>', p)
+            if not m: continue
+            total += 1
+            if m[2] in STRETCH: found[m[2]] = m[1]
+        if total < 300: raise ValueError('Only %d stretches in the Montana file' % total)
+        if len(found) < len(STRETCH) * .7: raise ValueError('Only %d of our %d Montana stretches found' % (len(found), len(STRETCH)))
+        return [[STRETCH[k], found[k]] for k in STRETCH if k in found]
+    def events():
+        ev, raw = [], json.loads(get(MT + '/geojson/icons/metadata/icons.events.geojson')[0])
+        for f in raw['features']:
+            lon, lat = map(float, f['geometry']['coordinates'][:2]); p = f['properties']
+            if -116.1 < lon < -108.2 and 44.4 < lat < 48.2: ev.append([str(p.get('event_id')), plain(p.get('headline')) or 'Notice', plain(p.get('location_description')), plain(p.get('report')), int(p.get('last_update') or 0), round(lat, 3), round(lon, 3)])
+        return ev
+    return both(roads, events)
 
 def points(lines):
     """Up to nine spots along an encoded road line, so the page can tell which route it is on."""
@@ -98,24 +119,28 @@ def idaho():
         return d
     ours = lambda n: any(x in IDROADS for x in re.split(r'[/,& ]+', re.sub(r'(?<=[A-Z])[- ](?=\d)', '', n or '')))
     f = lambda x, *names: next((x[n] for n in names if x.get(n) not in (None, '')), None)
-    rows = []
-    for x in ask('v3/get/winterroads'):
-        name = f(x, 'RoadwayName') or ''
-        try: pts = points(x.get('EncodedPolyline'))
-        except Exception: continue
-        if not ours(name) or not pts: continue
-        rows.append([x.get('Id'), name, plain(f(x, 'LocationDescription'), 160), plain(f(x, 'Overall Status', 'OverallStatus', 'PrimaryCondition')), plain(', '.join(str(q) for z in (f(x, 'Weather Conditions', 'WeatherConditions'), f(x, 'Special Conditions', 'SpecialConditions')) if z for q in (z if isinstance(z, list) else [z]))), int(x.get('LastUpdated') or 0), pts])
-    if not rows: raise ValueError('No Idaho roads came back')
-    ev, now = [], time.time()
-    for x in ask('v2/get/event'):
-        if not ours(x.get('RoadwayName')) or not x.get('Latitude') or (x.get('PlannedEndDate') and x['PlannedEndDate'] < now): continue
-        ev.append([x.get('ID'), x.get('RoadwayName'), x.get('EventType') or '', plain(x.get('Description'), 900), int(x.get('LastUpdated') or 0), int(x.get('StartDate') or 0), int(x.get('PlannedEndDate') or 0), round(x['Latitude'], 3), round(x['Longitude'], 3), bool(x.get('IsFullClosure'))])
+    def roads():
+        rows = []
+        for x in ask('v3/get/winterroads'):
+            name = f(x, 'RoadwayName') or ''
+            try: pts = points(x.get('EncodedPolyline'))
+            except Exception: continue
+            if not ours(name) or not pts: continue
+            rows.append([x.get('Id'), name, plain(f(x, 'LocationDescription'), 160), plain(f(x, 'Overall Status', 'OverallStatus', 'PrimaryCondition')), plain(', '.join(str(q) for z in (f(x, 'Weather Conditions', 'WeatherConditions'), f(x, 'Special Conditions', 'SpecialConditions')) if z for q in (z if isinstance(z, list) else [z]))), int(x.get('LastUpdated') or 0), pts])
+        if not rows: raise ValueError('No Idaho roads came back')
+        return rows
+    def events():
+        ev, now = [], time.time()
+        for x in ask('v2/get/event'):
+            if not ours(x.get('RoadwayName')) or not x.get('Latitude') or (x.get('PlannedEndDate') and x['PlannedEndDate'] < now): continue
+            ev.append([x.get('ID'), x.get('RoadwayName'), x.get('EventType') or '', plain(x.get('Description'), 900), int(x.get('LastUpdated') or 0), int(x.get('StartDate') or 0), int(x.get('PlannedEndDate') or 0), round(x['Latitude'], 3), round(x['Longitude'], 3), bool(x.get('IsFullClosure'))])
+        return ev
     ps = []
     try:
         for x in ask('v2/get/mountainpasses'):
             if x.get('Latitude') and x.get('Name'): ps.append([plain(x['Name'], 60), round(x['Latitude'], 3), round(x['Longitude'], 3), x.get('MaxElevation'), x.get('MaxGradePercentage')])
     except Exception as e: print('::warning::Idaho passes: %s' % e)
-    return {'roads': rows, 'events': ev, 'passes': ps}
+    return {**both(roads, events), 'passes': ps}
 
 OR = os.environ.get('OR_BASE', 'https://api.odot.state.or.us/tripcheck')
 UT = os.environ.get('UT_BASE', 'https://udottraffic.utah.gov/api')
@@ -134,36 +159,40 @@ def oregon():
         except urllib.error.HTTPError as e: raise ValueError('Oregon answered %s for %s' % (e.code, path.split('?')[0])) from None
         except Exception as e: raise ValueError('Oregon %s: %s' % (path.split('?')[0], type(e).__name__)) from None
     many = lambda v: v if isinstance(v, list) else [v] if v else []
-    m = ask('RW/Metadata').get('road-weather-items') or {}
-    words = lambda name, i, d: {str(x.get(i)): plain(x.get(d), 200) for x in many(m.get(name))}
-    wx, rc = words('weather-condition-list', 'weather-id', 'weather-desc'), words('road-condition-list', 'road-cond-id', 'road-cond-desc')
-    dr, cv = words('driving-restriction-list', 'restriction-id', 'restriction-desc'), words('commercial-vehicle-restriction-list', 'restriction-id', 'restriction-desc')
-    def say(table, v, i):
-        # An id with no matching words is kept as "code N", so nothing goes missing quietly.
-        out = []
-        for x in many(v):
-            for c in many(x.get(i) if isinstance(x, dict) else x):
-                c = str(c)[:-2] if str(c).endswith('.0') else str(c)
-                w = table.get(c, 'code ' + c)
-                if c != 'None' and w and w not in out: out.append(w)
-        return ', '.join(out)
-    rows, now = [], time.time()
-    for x in many(ask('RW/Reports?RouteId=I84,I82,I205').get('road-weather-reports')):
-        loc = x.get('location') or {}; a, b = loc.get('start-location') or {}, loc.get('end-location') or {}
-        p, q = (num(a.get('start-lat')), num(a.get('start-long'))), (num(b.get('end-lat')), num(b.get('end-long')))
-        ends = [z for z in (p, q) if z[0] and z[1]]
-        if not ends or (when(x.get('expiry-time')) and when(x['expiry-time']) < now): continue
-        if len(ends) == 2: ends = [(p[0] + (q[0] - p[0]) * k / 4, p[1] + (q[1] - p[1]) * k / 4) for k in range(5)]
-        rows.append([x.get('station-id'), re.sub(r'^I-?', 'I-', str(loc.get('route-id') or '')), plain(loc.get('location-name'), 160), say(rc, x.get('road-conditions'), 'road-cond-id'), say(wx, x.get('weather-conditions'), 'weather-id'), when(x.get('entry-time')), [[round(z[0], 3), round(z[1], 3)] for z in ends],
-                     say(dr, x.get('driving-restriction'), 'restriction-id'), say(cv, x.get('commercial-vehicle-restriction'), 'restriction-id'), plain(x.get('comments'), 400)])
-    if not rows: raise ValueError('No Oregon roads came back')
-    ev, d = [], ask('Incidents?RouteId=I84,I82,I205')
-    for x in many(d.get('incidents')) or many((d.get('response-groups') or {}).get('events')) :
-        loc = x.get('location') or {}; a = loc.get('start-location') or {}; la, lo = num(a.get('start-lat')), num(a.get('start-long'))
-        sc = (x.get('schedule') or {}).get('project-schedule') or {}
-        if not la or not lo or x.get('is-active') is False: continue
-        ev.append([x.get('incident-id'), re.sub(r'^I-?', 'I-', str(loc.get('route-id') or '')), plain(x.get('headline'), 120), plain(' '.join(filter(None, [loc.get('location-name'), x.get('impact-desc'), x.get('comments')])), 900), when(x.get('update-time')), when(sc.get('start-date-time')), when(sc.get('end-date-time')), round(la, 3), round(lo, 3), False])
-    return {'roads': rows, 'events': ev}
+    def roads():
+        m = ask('RW/Metadata').get('road-weather-items') or {}
+        words = lambda name, i, d: {str(x.get(i)): plain(x.get(d), 200) for x in many(m.get(name))}
+        wx, rc = words('weather-condition-list', 'weather-id', 'weather-desc'), words('road-condition-list', 'road-cond-id', 'road-cond-desc')
+        dr, cv = words('driving-restriction-list', 'restriction-id', 'restriction-desc'), words('commercial-vehicle-restriction-list', 'restriction-id', 'restriction-desc')
+        def say(table, v, i):
+            # An id with no matching words is kept as "code N", so nothing goes missing quietly.
+            out = []
+            for x in many(v):
+                for c in many(x.get(i) if isinstance(x, dict) else x):
+                    c = str(c)[:-2] if str(c).endswith('.0') else str(c)
+                    w = table.get(c, 'code ' + c)
+                    if c != 'None' and w and w not in out: out.append(w)
+            return ', '.join(out)
+        rows, now = [], time.time()
+        for x in many(ask('RW/Reports?RouteId=I84,I82,I205').get('road-weather-reports')):
+            loc = x.get('location') or {}; a, b = loc.get('start-location') or {}, loc.get('end-location') or {}
+            p, q = (num(a.get('start-lat')), num(a.get('start-long'))), (num(b.get('end-lat')), num(b.get('end-long')))
+            ends = [z for z in (p, q) if z[0] and z[1]]
+            if not ends or (when(x.get('expiry-time')) and when(x['expiry-time']) < now): continue
+            if len(ends) == 2: ends = [(p[0] + (q[0] - p[0]) * k / 4, p[1] + (q[1] - p[1]) * k / 4) for k in range(5)]
+            rows.append([x.get('station-id'), re.sub(r'^I-?', 'I-', str(loc.get('route-id') or '')), plain(loc.get('location-name'), 160), say(rc, x.get('road-conditions'), 'road-cond-id'), say(wx, x.get('weather-conditions'), 'weather-id'), when(x.get('entry-time')), [[round(z[0], 3), round(z[1], 3)] for z in ends],
+                         say(dr, x.get('driving-restriction'), 'restriction-id'), say(cv, x.get('commercial-vehicle-restriction'), 'restriction-id'), plain(x.get('comments'), 400)])
+        if not rows: raise ValueError('No Oregon roads came back')
+        return rows
+    def events():
+        ev, d = [], ask('Incidents?RouteId=I84,I82,I205')
+        for x in many(d.get('incidents')) or many((d.get('response-groups') or {}).get('events')) :
+            loc = x.get('location') or {}; a = loc.get('start-location') or {}; la, lo = num(a.get('start-lat')), num(a.get('start-long'))
+            sc = (x.get('schedule') or {}).get('project-schedule') or {}
+            if not la or not lo or x.get('is-active') is False: continue
+            ev.append([x.get('incident-id'), re.sub(r'^I-?', 'I-', str(loc.get('route-id') or '')), plain(x.get('headline'), 120), plain(' '.join(filter(None, [loc.get('location-name'), x.get('impact-desc'), x.get('comments')])), 900), when(x.get('update-time')), when(sc.get('start-date-time')), when(sc.get('end-date-time')), round(la, 3), round(lo, 3), False])
+        return ev
+    return both(roads, events)
 
 def utah():
     key = os.environ.get('UTAH_KEY', '').strip()
@@ -174,21 +203,25 @@ def utah():
         except Exception as e: raise ValueError('Utah %s: %s' % (path, type(e).__name__)) from None
         if not isinstance(d, list): raise ValueError('Utah sent something unexpected for ' + path)
         return d
-    rows = []
-    for x in ask('v3/get/roadconditions'):
-        m = re.match(r'(I-(?:15|80|84|215))\b\s*(.*)', x.get('RoadwayName') or '')
-        try: pts = points(x.get('EncodedPolyline'))
-        except Exception: continue
-        if not m or not pts or max(p[0] for p in pts) < 40.6: continue
-        rule = plain(x.get('Restriction'), 200)
-        rows.append([x.get('Id'), m[1], plain(m[2], 160), plain(x.get('RoadCondition')), plain(x.get('WeatherCondition')), int(x.get('LastUpdated') or 0), pts, '' if rule.lower() == 'none' else rule, '', ''])
-    if not rows: raise ValueError('No Utah roads came back')
-    ev, now = [], time.time()
-    for x in ask('v2/get/event'):
-        n = x.get('RoadwayName') or ''
-        if not re.search(r'I-(15|80|84|215)\b', n) or not x.get('Latitude') or x['Latitude'] < 40.6 or (x.get('PlannedEndDate') and x['PlannedEndDate'] < now): continue
-        ev.append([x.get('ID'), n, x.get('EventType') or '', plain(x.get('Description'), 900), int(x.get('LastUpdated') or 0), int(x.get('StartDate') or 0), int(x.get('PlannedEndDate') or 0), round(x['Latitude'], 3), round(x['Longitude'], 3), bool(x.get('IsFullClosure'))])
-    return {'roads': rows, 'events': ev}
+    def roads():
+        rows = []
+        for x in ask('v3/get/roadconditions'):
+            m = re.match(r'(I-(?:15|80|84|215))\b\s*(.*)', x.get('RoadwayName') or '')
+            try: pts = points(x.get('EncodedPolyline'))
+            except Exception: continue
+            if not m or not pts or max(p[0] for p in pts) < 40.6: continue
+            rule = plain(x.get('Restriction'), 200)
+            rows.append([x.get('Id'), m[1], plain(m[2], 160), plain(x.get('RoadCondition')), plain(x.get('WeatherCondition')), int(x.get('LastUpdated') or 0), pts, '' if rule.lower() == 'none' else rule, '', ''])
+        if not rows: raise ValueError('No Utah roads came back')
+        return rows
+    def events():
+        ev, now = [], time.time()
+        for x in ask('v2/get/event'):
+            n = x.get('RoadwayName') or ''
+            if not re.search(r'I-(15|80|84|215)\b', n) or not x.get('Latitude') or x['Latitude'] < 40.6 or (x.get('PlannedEndDate') and x['PlannedEndDate'] < now): continue
+            ev.append([x.get('ID'), n, x.get('EventType') or '', plain(x.get('Description'), 900), int(x.get('LastUpdated') or 0), int(x.get('StartDate') or 0), int(x.get('PlannedEndDate') or 0), round(x['Latitude'], 3), round(x['Longitude'], 3), bool(x.get('IsFullClosure'))])
+        return ev
+    return both(roads, events)
 
 def gas():
     """Weekly average regular gas prices from the U.S. Energy Information Administration. Public page, no key."""
@@ -205,24 +238,50 @@ def gas():
         return v
     return {'rm': row('rockymountainpadd4'), 'wc': row('westcoastlesscalifornia'), 'wa': row('washington'), 'week': re.findall(r'<th[^>]*>(\d\d/\d\d/\d\d)</th>', t)[2]}
 
+SHUT = re.compile(r'clos|impass|blocked|chains? (?:are )?required|not advised', re.I)
+
+def merge(c, new, old, now):
+    """Put one state's fresh download together with the last good copy. Returns (state, problems, good?).
+    Rules: fresh closures and notices always get in. Roads that come back blank, old or too few keep the last good copy, but a road or pass
+    that says closed or chains required is never dropped. "got" only moves when both halves are good, so the app can say what it's missing."""
+    old = old if isinstance(old, dict) else {}; a, b = ('passes', 'alerts') if c == 'wa' else ('roads', 'events')
+    failed, out, bad, good = dict(new.get('failed') or {}), dict(old), [], True
+    limit = (24 * 7 if winter(now) else 24 * 120) * 3600
+    if b in new: out[b] = new[b]; out['egot'] = int(now)
+    else: good = False; bad.append('%s: %s' % (b, failed.get(b, 'did not arrive')))
+    if a not in new: good = False; bad.append('%s: %s' % (a, failed.get(a, 'did not arrive')))
+    elif c == 'wa':
+        kept = {k: v for k, v in (old.get('passes') or {}).items() if now - (v.get('t') or 0) < limit}
+        for k, v in new['passes'].items():
+            shut = SHUT.search(v['road'] + ' ' + ' '.join(r[1] for r in v['rules'])); odd = not 0 <= now + 3600 - v['t'] < limit or not (v['road'].strip() or not winter(now))
+            if not odd: kept[k] = v
+            elif shut: kept[k] = {**v, 't': v['t'] if 0 < v['t'] <= now + 3600 else int(now)}; bad.append('passes: %s looked odd but says closed or chains, so it was kept' % k)
+            else: bad.append('passes: %s came back blank, old or misdated' % k)
+        out['passes'] = kept
+        if not new['passes']: good = False
+    else:
+        wrong = quality(c, {a: new[a], 'events': []}, now, limit // 3600, least=1)
+        if not wrong: out[a] = new[a]
+        else:
+            good = False; bad.append('roads: came back %s, so the last good copy was kept' % wrong)
+            shut = [r for r in new[a] if SHUT.search(' '.join(str(x) for x in (r[1:2] if c == 'mt' else r[3:5] + r[7:10])))]
+            ids = {r[0] for r in shut}; out[a] = [r for r in out.get(a) or [] if r[0] not in ids] + shut
+            # Also post them as notices, which the app shows however old the road list gets
+            if c != 'mt': out[b] = list(out.get(b) or []) + [['road-%s' % r[0], r[1], 'closures', plain(' '.join(str(x) for x in [r[2], r[3], r[4]] + r[7:10] if x), 900), int(now), 0, 0, r[6][0][0], r[6][0][1]] + ([True] if c == 'ut' and re.search('clos', str(r[3:]), re.I) else []) for r in shut]
+    for k in new:
+        if k not in (a, b, 'failed') and new[k]: out[k] = new[k]
+    out['got'] = int(now) if good else out.get('got') or 0
+    return (out if out.get(a) or out.get(b) else None), bad, good
+
 def build(old):
-    """Never raises. A state that fails keeps its old copy and old time."""
-    d, bad = {'made': int(time.time())}, []
+    """Never raises. Each half of each state that fails keeps its last good copy."""
+    d, bad, down = {'made': int(time.time())}, [], 0
     for k, f in (('wa', washington), ('mt', montana), ('id', idaho), ('or', oregon), ('ut', utah)):
-        try:
-            new = f(); now = time.time(); limit = 24 * 7 if winter(now) else 24 * 120
-            if k == 'wa':
-                # Drop only a pass that is blank, old or broken. The closures and the other passes still count, and the app names a missing pass.
-                for p, v in list(new['passes'].items()):
-                    if not v.get('t') or now - v['t'] > limit * 3600 or v['t'] > now + 3600 or (winter(now) and not v.get('road', '').strip()):
-                        del new['passes'][p]; bad.append('Washington: %s came back blank, old or misdated and was left out' % p)
-                if not new['passes']: new['passes'] = {'none': {'t': 0, 'temp': None, 'elev': None, 'road': '', 'sky': '', 'rules': []}}
-            else:
-                wrong = quality(k, new, now, limit, least=1)
-                if wrong: raise ValueError('came back %s, so it was not used' % wrong)
-            d[k] = {'got': int(time.time()), **new}
-        except Exception as e: bad.append('%s: %s' % (k, e)); d[k] = old.get(k)
-    states = sum(1 for b in bad if 'left out' not in b)
+        try: d[k], b, good = merge(k, f(), old.get(k), time.time())
+        except Exception as e: d[k], b, good = old.get(k), [str(e) or type(e).__name__], False
+        bad += ['%s: %s' % (k, x) for x in b]
+        if not good and ((d[k] or {}).get('egot') or 0) < d['made']: down += 1      # nothing new at all from this state
+    states = down
     try: d['gas'] = {'got': int(time.time()), **gas()}
     except Exception as e: bad.append('gas: %s' % e); d['gas'] = old.get('gas')
     return d, bad, states
