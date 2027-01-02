@@ -60,7 +60,7 @@ def prog(f, mem='{}'):
 def boom(*a, **k): raise OSError('no')
 o, m = prog(boom); ok('file will not open once: quiet', o.startswith('KNOWN'), o); o, m = prog(boom, m); ok('twice running: told, and not called a full stop', o.startswith('ALERT') and 'stopped' not in o, o); o, m = prog(boom, m); ok('and not repeated that day', o.startswith('KNOWN'), o)
 a, x, _ = decide(feed(time.time(), **{c: 5 for c in NAMES}), time.time(), json.loads(m)); ok('a real stop after that is still announced the same day', a and 'have stopped' in x, x); a, x, m2 = decide(feed(time.time()), time.time(), json.loads(m)); ok('and a good check clears it', 'net' not in m2, m2)
-f0 = feed(at(6)); still = lambda t: {**feed(t), 'mt': {**feed(t)['mt'], 'roads': f0['mt']['roads']}}; ok('Montana sending the same list for 3 days is caught', al(days(still, HR))[:1] == [(11, 12)], al(days(still, HR)))
+f0 = feed(at(6)); still = lambda t: {**feed(t), 'mt': {**feed(t)['mt'], 'roads': [['a', 'icy']] * 76}}; ok('Montana sending the same list for 3 days is caught', al(days(still, HR))[:1] == [(11, 12)], al(days(still, HR)))
 chg = lambda t: {**feed(t), 'mt': {**feed(t)['mt'], 'roads': [['a', 'dry' if int(t / H / 30) % 2 else 'wet']] * 76}}; ok('a changing Montana list is fine', not al(days(chg, HR)))
 spoil('Washington closures missing', lambda d: d['wa'].pop('alerts')); spoil('Oregon events missing', lambda d: d['or'].pop('events'))
 t0 = at(12, 0, 15, 7); z = feed(t0, wa_own=24 * 55, or_own=24 * 30); z['or']['roads'] = z['or']['roads'][:5]; ok('quiet summer day: no false alarm', not decide(z, t0, {})[0], decide(z, t0, {})[1])
