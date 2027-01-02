@@ -24,6 +24,14 @@ def page(br,root,at=None,data=None,ls=None,w=390,h=844,down=(),hash='#drive',sw=
     p.clock.install(time=(at or data['at'])/1000);p.clock.resume() if hasattr(p.clock,'resume') else None
     if ls:p.add_init_script('if(!sessionStorage.seeded){sessionStorage.seeded=1;for(const[k,v]of Object.entries(%s))localStorage.setItem(k,JSON.stringify(v))}'%json.dumps(ls))
     if FLAT:p.add_init_script(OPENALL)
+    # Dates, routes, pickups and truck sit behind Edit trip, so open that first, as a person would
+    tap=p.click
+    def click(sel,**k):
+        if '[data-q=' in sel and not p.is_visible(sel):
+            tap('#ded' if p.is_visible('#ded') else '#ted');p.wait_for_timeout(150)
+            if p.get_attribute(sel,'aria-expanded')=='true':return
+        return tap(sel,**k)
+    p.click=click
     p.goto(c.base+hash);return p
 def settle(p,ms=6000):
     p.wait_for_function("()=>!document.querySelector('#ans .skel')&&document.querySelector('#ans').children.length>1",timeout=40000);p.wait_for_timeout(ms//2)

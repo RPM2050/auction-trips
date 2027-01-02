@@ -97,4 +97,7 @@ $('evf').onchange=async e=>{const f=e.target.files[0];if(!f)return;let o=null;tr
 $('shb').querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{if(keepIt(()=>{D.u.splice(+b.dataset.k,1)})){draw();more()}})};
 /* Open twice: take in what the other copy saved */
 addEventListener('storage',e=>{if(e.key==='at-pl'){D=tidy(get('at-pl',null));draw()}});
-return{show:v=>{on=v;if(!v){sel=[];ed=false;$('evbar').hidden=true;$('evbar').innerHTML=''}else{navigator.storage?.persist?.().catch(()=>{});draw()}},test:()=>({D,sel,link,merge,tidy})}};
+/* For Home and More: the places used most, and one-tap logging */
+const bits=()=>({n:D.p.length,top:[...D.p].sort((a,b)=>b.s-a.s||b.q-a.q||a.n.localeCompare(b.n)).slice(0,6).map(q=>({i:q.i,n:q.n,u:link([q])})),miles:ML&&(f=>ML.quick(f,purposes())),log:ML&&(f=>ML.log(f,purposes())),costs:CO&&(f=>CO.log(f,purposes())),receipt:CO&&(f=>{CO.entry(f,purposes());$('cxc')?.click()})}),
+ran=i=>{const q=P(i),t=Date.now();if(!q)return;keepIt(()=>{D.r.unshift({i:nid('r'),t,s:[{i,n:q.n,u:q.u}]});D.r=D.r.slice(0,100);q.q=t})};
+return{bits,ran,show:v=>{on=v;if(!v){sel=[];ed=false;$('evbar').hidden=true;$('evbar').innerHTML=''}else{navigator.storage?.persist?.().catch(()=>{});draw()}},test:()=>({D,sel,link,merge,tidy})}};

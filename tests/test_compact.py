@@ -121,13 +121,13 @@ with sync_playwright() as pw:
     # a saved old page with the new server keeps running its own code
     old=(HERE/'fixtures/old_page.html').read_text();p=page(b,ROOT,ls=LS,hash='#pack');p.route(lambda u:u.split('#')[0].endswith('/'),lambda r:r.fulfill(status=200,content_type='text/html',body=old));p.evaluate("location.hash='#trip'");p.reload();trip(p);ok('the old page works against the new server',p.inner_text('#tv .big').startswith('Leave') and p.locator('#altn').count()==0 and not p.errs,p.errs);p.context.close()
     # any one file failing: it tries again by itself
-    for f in('app2.js','art.js','trips/chehalis.js','trips/places.js','fuel.js'):
+    for f in('app3.js','art.js','trips/chehalis.js','trips/places.js','fuel.js'):
         n=[0];p=page(b,ROOT,ls=LS,hash='#pack')
         def once(r):
             n[0]+=1
             return r.abort() if n[0]==1 else r.fallback()
         p.route('**/'+f+'*',once);p.evaluate("location.hash='#trip'");p.reload();p.wait_for_timeout(2500);trip(p);ok(f'{f} failing once fixes itself',n[0]>1 and p.evaluate("()=>X.chk().TR.win.L.filter(l=>l.t==='load').length")==2 and not p.is_visible('#prx'),n);p.context.close()
-    p=page(b,ROOT,ls=LS,hash='#pack');p.route('**/app2.js*',lambda r:r.abort());p.evaluate("location.hash='#trip'");p.reload();p.wait_for_selector('#prx',timeout=30000);ok('if it keeps failing, it says so and the trip is still saved','saved trip is safe' in p.inner_text('#prx') and len(p.evaluate("JSON.parse(localStorage['at-tour']).p"))==2);p.unroute('**/app2.js*');p.click('#prx');trip(p);ok('and one tap tries again',not p.is_visible('#prx'));p.context.close()
+    p=page(b,ROOT,ls=LS,hash='#pack');p.route('**/app3.js*',lambda r:r.abort());p.evaluate("location.hash='#trip'");p.reload();p.wait_for_selector('#prx',timeout=30000);ok('if it keeps failing, it says so and the trip is still saved','saved trip is safe' in p.inner_text('#prx') and len(p.evaluate("JSON.parse(localStorage['at-tour']).p"))==2);p.unroute('**/app3.js*');p.click('#prx');trip(p);ok('and one tap tries again',not p.is_visible('#prx'));p.context.close()
     p=page(b,ROOT,ls=ALONE,hash='#pack');p.add_init_script("for(const k of['localStorage','sessionStorage'])Object.defineProperty(window,k,{get(){throw Error('blocked')}})");p.evaluate("location.hash='#drive'");p.reload();p.wait_for_timeout(6000);ok('blocked storage does not bring up the loading bar',not p.is_visible('#prx') and p.is_visible('#ans'));p.context.close()
     # a deadline set by hand earlier than the plan, and a choice that equals the plan
     p=page(b,ROOT,ls={**LS,'at-by2-chehalis':'2027-01-02','at-bh-chehalis':17},hash='#drive');trip_=lambda:p.evaluate("()=>{const c=X.chk(),l=c.TR&&c.TR.win.L[0].z;return[!!c.cur,l&&c.cur&&c.cur.k===l.k&&c.cur.dep===l.dep]}");p.wait_for_function("()=>window.X&&X.chk().TR&&X.chk().cur",timeout=40000);p.wait_for_timeout(2500);ok('an old deadline does not stop Drive from following the plan',trip_()==[True,True] and not p.is_visible('#alt') and 'Your trip plan' in p.inner_text('#ans'),[trip_(),p.inner_text('#ans')[:80]])
@@ -174,10 +174,10 @@ with sync_playwright() as pw:
     S=__import__('pathlib').Path(tempfile.mkdtemp())
     def site(new):
         shutil.rmtree(S);shutil.copytree(ROOT,S,ignore=shutil.ignore_patterns('.git','tests'))
-        if not new:(S/'index.html').write_text((HERE/'fixtures/old_page.html').read_text());(S/'sw.js').write_text((HERE/'fixtures/old_sw.js').read_text());(S/'app2.js').unlink()
+        if not new:(S/'index.html').write_text((HERE/'fixtures/old_page.html').read_text());(S/'sw.js').write_text((HERE/'fixtures/old_sw.js').read_text());(S/'app3.js').unlink()
         t=time.time()+(5 if new else 0)
         for f in S.rglob('*'):os.utime(f,(t,t))
-    site(False);p=page(b,S,ls=LS,hash='#trip',sw='allow');p.wait_for_selector('#tv .big');p.wait_for_timeout(6000);a=p.evaluate("localStorage['at-tour']");site(True);(S/'app2.js').unlink();p.goto('about:blank');p.goto(p.context.base+'#trip');p.wait_for_timeout(13000);t1=p.inner_text('#tv .big') if p.locator('#tv .big').count() else '';ok('the new code never arrives: the old version runs instead',t1.startswith('Leave') and p.locator('#altn').count()==0,t1)
+    site(False);p=page(b,S,ls=LS,hash='#trip',sw='allow');p.wait_for_selector('#tv .big');p.wait_for_timeout(6000);a=p.evaluate("localStorage['at-tour']");site(True);(S/'app3.js').unlink();p.goto('about:blank');p.goto(p.context.base+'#trip');p.wait_for_timeout(13000);t1=p.inner_text('#tv .big') if p.locator('#tv .big').count() else '';ok('the new code never arrives: the old version runs instead',t1.startswith('Leave') and p.locator('#altn').count()==0,t1)
     p.context.down.update(('wx','roads'));p.context.set_offline(True);q=p.context.new_page();q.clock.install(time=REAL['at']/1000);q.goto(p.context.base+'#trip');q.wait_for_timeout(13000);t2=q.inner_text('#tv .big') if q.locator('#tv .big').count() else '';ok('and with no signal too, with the trip kept',t2.startswith('Leave') and q.evaluate("localStorage['at-tour']")==a,t2)
     p.context.set_offline(False);p.context.down.clear();site(True);q.goto('about:blank');q.goto(p.context.base+'#trip');q.wait_for_timeout(9000);ok('with signal back, the new version takes over',q.locator('#tq').count()==1 and q.evaluate("localStorage['at-tour']")==a);p.context.close();shutil.rmtree(S)
     # driving mode keeps the next gas stop in view
@@ -203,7 +203,7 @@ with sync_playwright() as pw:
             q=p.evaluate("e=>{const c=X.chk(),z=e==='#al'?[c.cur]:c.TR.win.L.filter(l=>l.z).map(l=>l.z),v=Math.max(...z.filter(Boolean).map(q=>q.v));return[v,document.querySelectorAll(e+'>.al>li .mk.m2').length,document.querySelectorAll(e+' .fold .mk.m2').length,c.Z.filter(q=>q.v>1).every(q=>X.reasons(q)[1].some(X.hot))]}",el)
             print('     level',q);ok(f'{nm}, {h}: a wait has a red reason in view',(q[0]<2 or q[1]>0) and q[2]==0 and q[3],q);p.context.close()
     # the trip side must not depend on Everyday Drive
-    p=page(b,ROOT,ls=LS,hash='about:blank' if 0 else '#pack');p.route('**/everyday.js*',lambda r:r.abort());p.evaluate("location.hash='#trip'");p.reload();p.wait_for_timeout(6500);trip(p);ok('the trip works if Everyday Drive is missing','Leave' in p.inner_text('#tv .big') and not p.is_visible('#mode') and not p.errs,p.errs);p.evaluate("location.hash='#everyday'");p.wait_for_timeout(300);ok('and its link opens Drive instead',p.is_visible('#v-drive'));p.context.close()
+    p=page(b,ROOT,ls=LS,hash='about:blank' if 0 else '#pack');p.route('**/everyday.js*',lambda r:r.abort());p.evaluate("location.hash='#trip'");p.reload();p.wait_for_timeout(6500);trip(p);ok('the trip works if Everyday Drive is missing','Leave' in p.inner_text('#tv .big') and not p.is_visible('#mode') and not p.errs,p.errs);p.evaluate("location.hash='#everyday'");p.wait_for_timeout(300);ok('and its link opens Home instead',p.is_visible('#v-home'));p.context.close()
     # size, at three widths
     for w in(320,390,430):
         p=page(b,ROOT,ls=LS,hash='#trip',w=w);trip(p);H={}

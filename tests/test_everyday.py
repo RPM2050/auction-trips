@@ -27,7 +27,7 @@ with sync_playwright() as pw:
         if cat:p.click(f'[data-c={cat}]')
         if save:p.click('#evk');p.wait_for_timeout(200)
     # first use
-    p=go();ok('empty: one clear first step','Save the places you go' in tx(p) and p.is_visible('#evadd') and not p.is_visible('#evbar') and not p.is_visible('nav'),tx(p))
+    p=go();ok('empty: one clear first step','Save the places you go' in tx(p) and p.is_visible('#evadd') and not p.is_visible('#evbar') and p.is_visible('nav'),tx(p))
     add(p,'Home Depot','2250 Example St, Missoula, MT','suppliers');d=D(p)['p'];ok('address place saved with a permanent ID',len(d)==1 and re.match(r'^p\w{6,}$',d[0]['i']) and d[0]['c']=='suppliers' and d[0]['a'].startswith('2250') and 'll' not in d[0],d)
     ok('nothing is fetched from a map or search service to save an address',p.context.tiles==[])
     p.click('.tile.pl');q,u=url(p);ok('one tap shows Go with directions from where you are','Go to Home Depot' in tx(p,'#evbar') and q=={'api':'1','travelmode':'driving','destination':'2250 Example St, Missoula, MT'},q)
@@ -65,8 +65,8 @@ with sync_playwright() as pw:
     o=json.load(open(dl.value.path()));ok('a copy holds every place',len(o['p'])==3 and dl.value.suggested_filename.startswith('pass-runner-places-'));p.context.close()
     bad=st({**HD,'n':'<img src=x onerror=window.PWN=1>','x':{'rpm':'abc_123','evil':'<b>'}},{'i':'bad id!','n':'x','a':'y'},{'i':'p9999','n':'No place'},None,5,{**GAS,'ll':['x',2]},{**HOME,'u':'"><script>window.PWN=1</script>'},r=[None,{'i':'r0001','t':5,'s':[{'i':'p001','n':'<svg onload=window.PWN=1>'}]}],u=['<i>',3]);p=go(bad);p.locator('.tile.pl').first.click();p.click('#evmore');p.wait_for_timeout(200);ok('tampered data: nothing runs, junk dropped',p.evaluate('window.PWN')is None and p.evaluate("document.querySelectorAll('.tile.pl').length")==2 and not p.errs,p.errs);p.click('#sheet [data-x]');p.click('#eved');p.locator('.tile.pl',has_text='img src').click();p.fill('#evn','Fixed');p.click('#evk');p.wait_for_timeout(200);x=[q for q in D(p)['p'] if q['i']=='p001'][0];ok('a link to another system survives an edit',x.get('x')=={'rpm':'abc_123'},x);p.context.close()
     # switching, the trip side untouched
-    p=go({},hash='');p.wait_for_timeout(500);ok('a phone that never used Everyday opens where it did before',p.is_visible('#v-drive') and p.is_visible('nav') and p.locator('#mode [aria-pressed=true]').inner_text()=='Equipment');p.evaluate("location.hash='#roads'");p.wait_for_timeout(200);p.click('[data-m=ev]');p.wait_for_timeout(300);ok('one tap to Everyday',p.is_visible('#v-go') and not p.is_visible('nav') and not p.is_visible('#trip') and p.locator('#mode [aria-pressed=true]').inner_text()=='Everyday');p.click('[data-m=run]');p.wait_for_timeout(300);ok('and back to the tab you were on',p.is_visible('#v-roads') and p.is_visible('nav') and p.is_visible('#trip'));p.context.close()
-    p=go(st(HD),hash='');ok('opens on Everyday when that was used last',p.is_visible('#v-go'));ok('road line counts Montana only here','Roads updated' in tx(p,'#ra') or 'late' in tx(p,'#ra') or 'loading' in tx(p,'#ra').lower(),tx(p,'#ra'));p.context.close()
+    p=go({},hash='');p.wait_for_timeout(500);ok('the app opens on Home',p.is_visible('#v-home') and p.is_visible('nav'));p.evaluate("location.hash='#everyday'");p.wait_for_timeout(300);ok('places open from a link',p.is_visible('#v-go') and p.is_visible('#evadd'));p.context.close()
+    p=go(st(HD),hash='');ok('opens on Home, with its places one tap away',p.is_visible('#v-home') and p.locator('[data-hp]').count()>0);ok('road line counts Montana only here','Roads updated' in tx(p,'#ra') or 'late' in tx(p,'#ra') or 'loading' in tx(p,'#ra').lower(),tx(p,'#ra'));p.context.close()
     # fit
     for w in(320,390):
         for th in('light','dark'):

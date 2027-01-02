@@ -49,7 +49,7 @@ with sync_playwright() as pw:
         if hm:p.click('#swap');p.wait_for_timeout(1500)
     ok('drive home view works',p.inner_text('#ans') and not p.errs,p.errs)
     for t in('roads','cameras','pack','drive','trip'):
-        p.click(f'nav a[href="#{t}"]');p.wait_for_timeout(300);ok(f'{t} tab opens',p.is_visible(f'#v-{t}'))
+        p.evaluate("t=>location.hash='#'+t",t);p.wait_for_timeout(300);ok(f'{t} tab opens',p.is_visible(f'#v-{t}'))
     ok('no sideways scrolling',p.evaluate("document.documentElement.scrollWidth<=innerWidth"));ok('no script errors',not p.errs,p.errs);p.context.close()
     # 3 pickups
     INV="""()=>{const r=X.chk().TR.win;if(!r)return null;return r.L.map(l=>l.z?{t:l.t,dep:l.z.dep,end:l.z.end,v:l.z.v,k:l.z.k,q:l.q.k}:{t:l.t,arr:l.arr,s:l.s,f:l.f,dep:l.dep,end:l.end,q:l.q&&l.q.k})}"""
@@ -214,7 +214,7 @@ with sync_playwright() as pw:
     p=go(b,ps=[CH]);ready(p);n=wx(REAL,ALL,setw(20,90,'Heavy Snow','New snow accumulation of 6 to 10 inches possible.'));p.context.box[0]=n
     p.clock.fast_forward(17*60*1000);p.wait_for_timeout(9000);t=p.inner_text('#tv');ok('refreshes by itself and says the plan changed','The plan changed' in t and 'to wait' in t,t[:400]);p.context.close()
     # 11 offline, with the saved copy
-    p=go(b,ps=[CH],sw='allow');ready(p);p.wait_for_timeout(2500);c=p.context;ok('first visit saves the whole app',p.evaluate("async()=>{const c=await caches.open('auction-trips-5');return(await c.keys()).length}")>=15);c.down.update(('wx','roads'));c.set_offline(True);p.clock.fast_forward(9*3600*1000);p.reload();p.wait_for_function("()=>window.X&&X.chk().TR&&X.chk().TR.win",timeout=90000);p.wait_for_timeout(1500);t=p.inner_text('#tv');ok('offline: plan opens from the saved copy and says how old it is','Saved copy, 9 hours old' in t and 'Leave' in t,t[:300]);c.close()
+    p=go(b,ps=[CH],sw='allow');ready(p);p.wait_for_timeout(2500);c=p.context;ok('first visit saves the whole app',p.evaluate("async()=>{const c=await caches.open('auction-trips-7');return(await c.keys()).length}")>=15);c.down.update(('wx','roads'));c.set_offline(True);p.clock.fast_forward(9*3600*1000);p.reload();p.wait_for_function("()=>window.X&&X.chk().TR&&X.chk().TR.win",timeout=90000);p.wait_for_timeout(1500);t=p.inner_text('#tv');ok('offline: plan opens from the saved copy and says how old it is','Saved copy, 9 hours old' in t and 'Leave' in t,t[:300]);c.close()
     # 12 setup link, hostile input
     import base64
     lk=lambda o:'#setup='+base64.urlsafe_b64encode(json.dumps(o).encode()).decode().rstrip('=')

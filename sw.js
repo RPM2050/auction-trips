@@ -1,5 +1,5 @@
 // Keeps a copy of the app so it still opens with no signal. Always tries the network first, so updates come through.
-const C='auction-trips-6',CORE=['./','index.html','app2.js','everyday.js','miles.js','costs.js','art.js','fuel.js','overpass.woff2','icon-192.png','manifest.webmanifest',...['places','chehalis','washougal','thedalles','homedale','jerome','lakepoint','belgrade','billings'].map(k=>'trips/'+k+'.js')];
+const C='auction-trips-7',CORE=['./','index.html','app3.js','everyday.js','miles.js','costs.js','art.js','fuel.js','overpass.woff2','icon-192.png','manifest.webmanifest',...['places','chehalis','washougal','thedalles','homedale','jerome','lakepoint','belgrade','billings'].map(k=>'trips/'+k+'.js')];
 // The first visit saves everything, so one visit with signal is enough.
 self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(CORE.map(u=>new Request(u,{cache:'no-cache'})))).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n.startsWith('auction-trips-')&&n!==C).map(n=>caches.delete(n)))).then(()=>self.clients.claim())));
