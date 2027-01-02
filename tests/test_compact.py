@@ -118,8 +118,36 @@ with sync_playwright() as pw:
     p=page(b,ROOT,ls=ALONE,data=wx(snow,['fourth','lookout']));settle(p);p.click('[data-go=start]');p.wait_for_timeout(500);a=p.inner_text('#go-list');ca=p.evaluate("()=>document.querySelectorAll('#go-list .grow .m1,#go-list .grow .m2').length");p.click('[data-go=more]');cb=p.evaluate("()=>document.querySelectorAll('#go-list .grow .m1,#go-list .grow .m2').length");ok('driving mode never folds a warning',ca==cb,(ca,cb));p.context.close()
     # cameras from a place
     p=page(b,ROOT,ls=ALONE);settle(p);p.locator('#steps [data-k=lookout]').click();p.click('[data-jp=p-cam]');p.wait_for_timeout(300);ok('Cameras jumps to the pictures',p.evaluate("()=>{const r=document.getElementById('p-cam').getBoundingClientRect();return r.top>0&&r.top<innerHeight*.75}"));p.context.close()
+    # a saved old page with the new server keeps running its own code
+    old=(HERE/'fixtures/old_page.html').read_text();p=page(b,ROOT,ls=LS,hash='#pack');p.route(lambda u:u.split('#')[0].endswith('/'),lambda r:r.fulfill(status=200,content_type='text/html',body=old));p.evaluate("location.hash='#trip'");p.reload();trip(p);ok('the old page works against the new server',p.inner_text('#tv .big').startswith('Leave') and p.locator('#altn').count()==0 and not p.errs,p.errs);p.context.close()
+    # any one file failing: it tries again by itself
+    for f in('app2.js','art.js','trips/chehalis.js','trips/places.js','fuel.js'):
+        n=[0];p=page(b,ROOT,ls=LS,hash='#pack')
+        def once(r):
+            n[0]+=1
+            return r.abort() if n[0]==1 else r.fallback()
+        p.route('**/'+f+'*',once);p.evaluate("location.hash='#trip'");p.reload();p.wait_for_timeout(2500);trip(p);ok(f'{f} failing once fixes itself',n[0]>1 and p.evaluate("()=>X.chk().TR.win.L.filter(l=>l.t==='load').length")==2 and not p.is_visible('#prx'),n);p.context.close()
+    p=page(b,ROOT,ls=LS,hash='#pack');p.route('**/app2.js*',lambda r:r.abort());p.evaluate("location.hash='#trip'");p.reload();p.wait_for_selector('#prx',timeout=30000);ok('if it keeps failing, it says so and the trip is still saved','saved trip is safe' in p.inner_text('#prx') and len(p.evaluate("JSON.parse(localStorage['at-tour']).p"))==2);p.unroute('**/app2.js*');p.click('#prx');trip(p);ok('and one tap tries again',not p.is_visible('#prx'));p.context.close()
+    # a wait always shows its red reason
+    def gust(v,ks):
+        d=copy.deepcopy(REAL)
+        for k in ks:
+            g=d['wx']['/gridpoints/'+FU[k].split('/forecast')[0]];g=g.get('properties',g)
+            for z in g['windGust']['values']:z['value']=v
+        return d
+    def alert(ev):
+        d=copy.deepcopy(REAL);n=0
+        for u in d['wx']:
+            if 'alerts' in u:
+                d['wx'][u]['features']=[{'properties':{'event':ev,'ends':'2027-01-09T00:00:00-07:00','expires':'2027-01-09T00:00:00-07:00','onset':'2027-01-01T00:00:00-07:00','effective':'2027-01-01T00:00:00-07:00','headline':ev,'description':ev,'instruction':'','messageType':'Alert','status':'Actual'}}];n+=1
+        return d
+    for nm,d in(('gusts',gust(90,['lookout'])),('gusts all over',gust(95,list(FU))),('avalanche',alert('Avalanche Warning')),('extreme cold',alert('Extreme Cold Warning')),('flash flood',alert('Flash Flood Warning')),('snow',wx(snow)),('closed',closed())):
+        for ls,h in((ALONE,'#drive'),(LS,'#trip')):
+            p=page(b,ROOT,data=d,ls=ls,hash=h);(settle if h=='#drive' else trip)(p);el='#al' if h=='#drive' else '#tal'
+            q=p.evaluate("e=>{const c=X.chk(),z=e==='#al'?[c.cur]:c.TR.win.L.filter(l=>l.z).map(l=>l.z),v=Math.max(...z.filter(Boolean).map(q=>q.v));return[v,document.querySelectorAll(e+'>.al>li .mk.m2').length,document.querySelectorAll(e+' .fold .mk.m2').length,c.Z.filter(q=>q.v>1).every(q=>X.reasons(q)[1].some(X.hot))]}",el)
+            print('     level',q);ok(f'{nm}, {h}: a wait has a red reason in view',(q[0]<2 or q[1]>0) and q[2]==0 and q[3],q);p.context.close()
     # the trip side must not depend on Everyday Drive
-    p=page(b,ROOT,ls=LS,hash='about:blank' if 0 else '#pack');p.route('**/everyday.js*',lambda r:r.abort());p.evaluate("location.hash='#trip'");p.reload();trip(p);ok('the trip works if Everyday Drive is missing','Leave' in p.inner_text('#tv .big') and not p.is_visible('#mode') and not p.errs,p.errs);p.evaluate("location.hash='#everyday'");p.wait_for_timeout(300);ok('and its link opens Drive instead',p.is_visible('#v-drive'));p.context.close()
+    p=page(b,ROOT,ls=LS,hash='about:blank' if 0 else '#pack');p.route('**/everyday.js*',lambda r:r.abort());p.evaluate("location.hash='#trip'");p.reload();p.wait_for_timeout(6500);trip(p);ok('the trip works if Everyday Drive is missing','Leave' in p.inner_text('#tv .big') and not p.is_visible('#mode') and not p.errs,p.errs);p.evaluate("location.hash='#everyday'");p.wait_for_timeout(300);ok('and its link opens Drive instead',p.is_visible('#v-drive'));p.context.close()
     # size, at three widths
     for w in(320,390,430):
         p=page(b,ROOT,ls=LS,hash='#trip',w=w);trip(p);H={}
