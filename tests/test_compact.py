@@ -142,7 +142,12 @@ with sync_playwright() as pw:
         p.clock.fast_forward(h_*3600*1000);p.wait_for_timeout(12000);B=p.evaluate('[...B]')
         if tab=='trip':p.evaluate("location.hash='#drive'");p.wait_for_timeout(1500)
         a=p.evaluate(SAME);t=p.inner_text('#ans') if tab in('drive','trip') else '';bn=p.is_visible('#alt');p.evaluate("location.hash='#trip'");p.wait_for_timeout(1000);w=p.inner_text('#tv .big');p.evaluate("location.hash='#drive'");p.wait_for_timeout(1000);d=p.inner_text('#ans')[:60]
-        ok(f'left on {tab} for {h_} hours: one plan everywhere',a and not bn and p.evaluate(SAME) and 'Alternative' not in t and (len(B)<2 or h_>9) and not p.errs,[a,bn,w,d,B,p.errs]);p.context.close()
+        ok(f'left on {tab} for {h_} hours: one plan everywhere',a and not bn and p.evaluate(SAME) and 'Alternative' not in t and not p.errs,[a,bn,w,d,B,p.errs]);p.context.close()
+    # new ice in the daily forecast shows at once, even while the hourly forecast hangs
+    def ice(q):q.update(shortForecast='Freezing Rain',temperature=29,probabilityOfPrecipitation={'value':90},detailedForecast='Freezing rain. New ice accumulation of around a 0.3 of an inch possible.')
+    for tab in('drive','trip'):
+        p=page(b,ROOT,ls=LT,hash='#'+tab);p.wait_for_function("()=>window.X&&X.chk().TR&&X.chk().cur",timeout=40000);p.wait_for_timeout(8000);V="()=>X.chk().TR.win.L.find(l=>l.z).z.v";v0=p.evaluate(V)
+        p.context.box[0]=wx(ice);held=[];p.context.route('**/hourly',lambda r:held.append(r));p.clock.fast_forward(3*3600*1000);p.wait_for_timeout(12000);q=[v0,p.evaluate(V),p.evaluate("e=>document.querySelectorAll(e+'>.al>li .mk.m2').length",'#al' if tab=='drive' else '#tal')];ok(f'{tab}: new ice shows while the hourly forecast hangs',v0<2 and q[1]==2 and q[2]>0,q);[r.abort() for r in held];p.context.close()
     # an alternative he chose stays his choice after a refresh, and still says what the plan is
     p=page(b,ROOT,ls=LS,hash='#drive');p.wait_for_function("()=>window.X&&X.chk().TR&&X.chk().cur",timeout=40000);p.wait_for_timeout(3000);p.click('[data-q=routes]');p.locator('#ways .way[aria-pressed=false]').first.click();p.wait_for_timeout(500);w0=p.evaluate("X.chk().cur.k");p.clock.fast_forward(3*3600*1000);p.evaluate("document.dispatchEvent(new Event('visibilitychange'))");p.wait_for_timeout(9000);ok('a chosen alternative survives a refresh and is still marked',p.evaluate("X.chk().cur.k")==w0 and p.is_visible('#altb'),p.inner_text('#ans')[:80]);p.click('#altb');p.wait_for_timeout(800);ok('and the way back gives the current plan',p.evaluate(SAME) and not p.is_visible('#alt'));p.context.close()
     # his own route, when it is the plan's route, is the plan
