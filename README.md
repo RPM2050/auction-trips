@@ -37,3 +37,4 @@ No personal details, dates, lots or pickup information go in this repository; it
 
 ## Everyday Drive
 `everyday.js` holds saved places and errand runs, apart from the trip planner. Places live on the phone under `at-pl`, each with an ID that never changes. Test it with `python3 tests/test_everyday.py`.
+`miles.js` is the mileage log (`at-mi`) and `costs.js` is receipts, fuel and trip costs (`at-ex`), with photos in the phone's own database (`pr-photos`). Each record has one home and an ID that never changes. Its `x` field holds the ID of the same record in another system, so a sync can match it without making a second copy. Test them with `python3 tests/test_miles.py` and `python3 tests/test_costs.py`.
