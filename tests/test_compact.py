@@ -148,6 +148,15 @@ with sync_playwright() as pw:
     for tab in('drive','trip'):
         p=page(b,ROOT,ls=LT,hash='#'+tab);p.wait_for_function("()=>window.X&&X.chk().TR&&X.chk().cur",timeout=40000);p.wait_for_timeout(8000);V="()=>X.chk().TR.win.L.find(l=>l.z).z.v";v0=p.evaluate(V)
         p.context.box[0]=wx(ice);held=[];p.context.route('**/hourly',lambda r:held.append(r));p.clock.fast_forward(3*3600*1000);p.wait_for_timeout(12000);q=[v0,p.evaluate(V),p.evaluate("e=>document.querySelectorAll(e+'>.al>li .mk.m2').length",'#al' if tab=='drive' else '#tal')];ok(f'{tab}: new ice shows while the hourly forecast hangs',v0<2 and q[1]==2 and q[2]>0,q);[r.abort() for r in held];p.context.close()
+    # a new weather alert shows at once, even while the forecasts or another place's alerts hang
+    def aval():
+        d=copy.deepcopy(REAL)
+        for u in d['wx']:
+            if 'alerts' in u:d['wx'][u]['features']=[{'properties':{'event':'Avalanche Warning','ends':'2027-01-09T00:00:00-07:00','expires':'2027-01-09T00:00:00-07:00','onset':'2027-01-01T00:00:00-07:00','effective':'2027-01-01T00:00:00-07:00','headline':'x','description':'x','instruction':''}}]
+        return d
+    for nm,tab,pat in(('hourly','drive','**/hourly'),('hourly','trip','**/hourly'),('every forecast','drive','**/gridpoints/**'),('one alert','drive','**/alerts/**')):
+        p=page(b,ROOT,ls=LT,hash='#'+tab);p.wait_for_function("()=>window.X&&X.chk().TR&&X.chk().cur",timeout=40000);p.wait_for_timeout(8000);el='#al' if tab=='drive' else '#tal';v0=p.evaluate("e=>document.querySelector(e).innerText.includes('valanche')",el)
+        p.context.box[0]=aval();held=[];p.context.route(pat,lambda r:held.append(r) if nm!='one alert' or not held else r.fallback());p.clock.fast_forward(1*3600*1000);p.wait_for_timeout(6000);q=[v0,p.evaluate("e=>document.querySelector(e).innerText.includes('valanche')",el),p.evaluate("e=>document.querySelectorAll(e+'>.al>li .mk.m2').length",el),len(held)];ok(f'{tab}: a new alert shows while {nm} hangs',not q[0] and q[1] and q[2]>0 and q[3]>0 and not p.errs,[q,p.errs]);[r.abort() for r in held];p.context.close()
     # an alternative he chose stays his choice after a refresh, and still says what the plan is
     p=page(b,ROOT,ls=LS,hash='#drive');p.wait_for_function("()=>window.X&&X.chk().TR&&X.chk().cur",timeout=40000);p.wait_for_timeout(3000);p.click('[data-q=routes]');p.locator('#ways .way[aria-pressed=false]').first.click();p.wait_for_timeout(500);w0=p.evaluate("X.chk().cur.k");p.clock.fast_forward(3*3600*1000);p.evaluate("document.dispatchEvent(new Event('visibilitychange'))");p.wait_for_timeout(9000);ok('a chosen alternative survives a refresh and is still marked',p.evaluate("X.chk().cur.k")==w0 and p.is_visible('#altb'),p.inner_text('#ans')[:80]);p.click('#altb');p.wait_for_timeout(800);ok('and the way back gives the current plan',p.evaluate(SAME) and not p.is_visible('#alt'));p.context.close()
     # his own route, when it is the plan's route, is the plan
