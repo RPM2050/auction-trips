@@ -124,16 +124,16 @@ WL=e=>/blizzard|ice storm|snow squall|avalanche|extreme|high wind warning|winter
 const long1=x=>x.length>400?x.slice(0,380).replace(/\s+\S*$/,'')+'… The rest is under Roads.':x;
 /* Everything posted that you'd meet: tm gives the time at a route mile, or null if it's behind you */
 /* Closures and notices can be newer than the road list, and have their own time */
-const eg=o=>o&&{got:Math.max(o.got||0,o.egot||0)};
+const eg=o=>o&&{got:Math.max(o.got||0,o.egot||0)},rg=o=>o&&{got:Math.max(o.got||0,o.rgot||0)};
 const hazards=(k,tm,st)=>{const now=Date.now(),o=[],add=(v,t,key)=>{const q=o.find(z=>z.key===key);if(!q)o.push({v,t,key});else if(v>q.v)Object.assign(q,{v,t})},t0=st[0]?.[1]??now,put2=(n,x,m,a,z,hot)=>{const t=m==null?t0:tm(m);if(t==null||(a&&a*1000>t+2*H)||(z&&z*1000<t-12*H))return;const g=sev(x),s=g>1?2:hot===2?Math.max(1,g):routine(x)?0:1,by=z&&z*1000<t;
 if(s>1&&!by)add(t<now+24*H||z*1000>=t?2:1,`<b>Closed right now: ${esc(n)}.</b> ${esc(long1(x))}`,'c'+n);else if(s)add(1,`<b>${by&&g>1?'May still be closed':g||hot===2?'Closure notice':'Posted on this drive'}: ${esc(n)}.</b> ${esc(long1(x))}`,'n'+ackK(x))};
 evs(k).forEach(e=>{if(e.s==='Montana'&&old(eg(F.mt),24))return;put2(e.n,(/^(Notice|Roadwork|Closure|Crash or incident|Incident|Warning)$/.test(e.t)&&e.x?'':e.t+'. ')+(e.x||''),e.m,e.a,e.z,/^Closure$/.test(e.t)?2:/crash|accident|collision|incident/i.test(e.t)?1:0)});
 if(F?.wa&&!old(eg(F.wa),24))F.wa.alerts.filter(a=>on(k,a)&&!/road report/i.test(a[4])).forEach(a=>{const m=a[8]?spotOn(k,+a[8],+a[9]):[0,null];if(m[0]<15)put2((HN[a[1]]||a[1])+' near milepost '+Math.round(a[2]),a[5]+(a[10]&&a[10]!==a[5]?'. '+a[10]:''),m[1],a[7],a[11],/closure/i.test(a[4])?2:/High/.test(a[3])&&1)});
 /* Whole stretches reported closed, even from a report a few hours old */
-const cl=(n,m)=>{const t=tm(m);if(t!=null)add(t<now+24*H?2:1,`<b>Closed right now: ${esc(n)}.</b> Check with the state before you plan on it.`,'c'+n)},at2=q=>T.routes[k].st.find(z=>z[0]===q)?.[1];
-if(F?.wa&&!old(F.wa,24))T.routes[k].wapass.forEach(p=>{const q=F.wa.passes[p];if(q&&at2(p)!=null&&Math.max(rlev(q.road),rule(q))===4)cl(PN[p]||p,at2(p))});
-if(F?.mt&&!old(F.mt,24))mtr(k).forEach((q,i,a)=>{if(rlev(q[1])===4){const mts=T.routes[k].st.filter(z=>PLACES[z[0]].mt),p=mts.find(z=>PLACES[z[0]].mt===q[0]);cl(bare(q[0]),p?p[1]:i/Math.max(1,a.length-1)*(mts.at(-1)?.[1]||60))}});
-SD.forEach(([c])=>{if(F?.[c]&&!old(F[c],24))idrows(k,c).forEach(([q,m])=>{if(idlev(q)===4)cl(place2(q),m)})});
+const cl=(n,m,at)=>{const t=tm(m);if(t!=null)add(t<now+24*H?2:1,Date.now()/1000-(at||0)>43200?`<b>Closed when last reported: ${esc(n)}.</b> ${at?`That was ${ago(at)}. `:''}Check with the state before you plan on it.`:`<b>Closed right now: ${esc(n)}.</b> Check with the state before you plan on it.`,'c'+n)},at2=q=>T.routes[k].st.find(z=>z[0]===q)?.[1];
+if(F?.wa&&!old(rg(F.wa),24))T.routes[k].wapass.forEach(p=>{const q=F.wa.passes[p];if(q&&at2(p)!=null&&Math.max(rlev(q.road),rule(q))===4)cl(PN[p]||p,at2(p),q.t)});
+if(F?.mt&&!old(rg(F.mt),24))mtr(k).forEach((q,i,a)=>{if(rlev(q[1])===4){const mts=T.routes[k].st.filter(z=>PLACES[z[0]].mt),p=mts.find(z=>PLACES[z[0]].mt===q[0]);cl(bare(q[0]),p?p[1]:i/Math.max(1,a.length-1)*(mts.at(-1)?.[1]||60),rg(F.mt).got)}});
+SD.forEach(([c])=>{if(F?.[c]&&!old(rg(F[c]),24))idrows(k,c).forEach(([q,m])=>{if(idlev(q)===4)cl(place2(q),m,Math.max(q[5]||0,0)||rg(F[c]).got)})});
 const un=[];st.forEach(([q,t])=>{if(t>now+72*H)return;if(!NAS[q]||!(WT[q]?.a>now-6*H)){un.push(q);if(!NAS[q])return}NAS[q].forEach(a=>{const v=WL(a[0]),on0=(a[5]||0)*1000,z=(a[1]||0)*1000+(a[6]?24*H:0);if(!v||t>=z+2*H||t<on0-6*H)return;const near=t<on0-2*H||t>=z;add(near?1:v,`<b>${esc(a[0])}</b> from the Weather Service ${t<on0-2*H?`starts about ${clk(on0,q,1)}, soon after you&rsquo;d pass`:t>=z?'is due to end about when you&rsquo;d pass':'when you&rsquo;d pass'} ${nm(q)}.${a[6]?' No end time is given.':''}`,'w'+a[0])})});return{o:o.sort((a,b)=>b.v-a.v),un}};
 const sorted=(a,dl)=>{a.forEach(z=>z.E=z.S+(z.v>1?1000:0)+(dl<Infinity?Math.max(0,(dl-z.end)/H-16)*1.5:0));return a.sort((x,y)=>x.E-y.E||x.dep-y.dep)};
 /* Your routing preferences. They nudge or rule out routes, but never outrank snow, ice, chains or closures. */

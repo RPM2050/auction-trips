@@ -190,6 +190,15 @@ with sync_playwright() as pw:
     p=go(b,'#roads',ps=[CH],data=d);p.wait_for_timeout(7000);x=p.evaluate("(()=>{const z=X;return 1})()");p.evaluate("document.getElementById('f-rt').value='snoq';document.getElementById('f-rt').onchange({target:{value:'snoq'}});location.hash='#drive'");p.wait_for_timeout(1500);x=p.inner_text('#al');ok('a fresh closure shows even when the pass list is over a day old','closed in both directions' in x,x[:900]);p.context.close()
     d=rr();d['roads']['wa']['passes'].pop('snoqualmie');p=go(b,'#roads',ps=[CH],data=d);p.wait_for_timeout(6000);p.evaluate("document.getElementById('f-rt').onchange({target:{value:'snoq'}})");p.wait_for_timeout(1000);x=p.inner_text('#passes');ok('a missing pass is listed as having no current report','Snoqualmie Pass' in x and 'No current report' in x and not p.errs,[x[:600],p.errs]);p.context.close()
     d=rr();d['roads']['wa']['passes']={};p=go(b,ps=[CH],data=d);ready(p);ok('closures with no passes at all still load',not p.errs and p.query_selector('#tv .big') is not None,p.errs);p.context.close()
+    # 7i closures told honestly by age, and from a road list newer than the notices
+    def al2(d):
+        p=go(b,'#drive',ps=[CH],data=d);p.wait_for_timeout(6500);p.evaluate("document.getElementById('f-rt').onchange({target:{value:'snoq'}})");p.wait_for_timeout(1200);x=p.inner_text('#al');p.context.close();return x
+    d=clear(rr());d['roads']['wa']['passes']['snoqualmie'].update(road='Pass closed',t=T0//1000-3*86400);x=al2(d);ok('a closure reported 3 days ago says when',"Closed when last reported" in x and '3 days ago' in x and 'Closed right now' not in x,x[:700])
+    d=clear(rr());d['roads']['wa']['passes']['snoqualmie'].update(road='Pass closed',t=T0//1000-600);x=al2(d);ok('a fresh closure says right now','Closed right now' in x,x[:700])
+    d=clear(rr(**{'id':1800}));d['roads']['id']['rgot']=T0//1000-600
+    for q in d['roads']['id']['roads']:
+        if 'I-90' in q[1]:q[3]='Road closed';q[5]=T0//1000-600
+    x=al2(d);ok('closed roads show even when that state has sent no notices for 30 hours','Closed right now' in x,x[:900])
     # 8 weather drives the answer
     d=wx(REAL,ALL,setw(20,90,'Heavy Snow','New snow accumulation of 6 to 10 inches possible.'));p=go(b,ps=[CH],data=d);ready(p);ok('heavy snow everywhere: wait, chains likely',p.evaluate('X.chk().TR.win.v')==2 and 'Chains look likely' in p.inner_text('#tv'));p.context.close()
     dr=copy.deepcopy(REAL);dr['roads']['mt']['roads']=[[a,'dry'] for a,_ in dr['roads']['mt']['roads']]

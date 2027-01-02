@@ -106,5 +106,45 @@ for nm in ('washington', 'montana', 'idaho', 'oregon', 'utah'): setattr(roads, n
 d, b, k = roads.build(old); ok('everything down: all five counted, old copies kept', k == 5 and all(d[c]['got'] == 111 for c in NAMES), (k, b))
 def die(): raise RuntimeError('odd')
 roads.idaho = die; d, b, k = roads.build(old); ok('a crash in one state is contained', d['id'] == old['id'] and k == 5, b)
+# one odd item never costs the rest, through each state's real reader
+import re as _re
+def pts(a): # encode a two point line
+    def e(v):
+        v = ~(v << 1) if v < 0 else v << 1; o = ''
+        while v >= 32: o += chr((32 | (v & 31)) + 63); v >>= 5
+        return o + chr(v + 63)
+    o, p = '', (0, 0)
+    for la, lo in a: la, lo = round(la * 1e5), round(lo * 1e5); o += e(la - p[0]) + e(lo - p[1]); p = (la, lo)
+    return o
+T0 = int(NOW) - 600; ENC = pts([(43.6, -116.2), (43.7, -116.3)]); UENC = pts([(40.7, -111.9), (40.8, -112.0)]); iso = datetime.fromtimestamp(T0).astimezone().isoformat()
+def server(odd_ev, odd_rd):
+    def get(u, head=None):
+        if 'mdt_conditions' in u: return ''.join('<Placemark><name>dry %s</name>' % k for k in [*roads.STRETCH, *range(90000, 90300)]), None
+        if 'icons.events' in u: return json.dumps({'features': [{'geometry': {'coordinates': [-114, 46.9]}, 'properties': {'event_id': 1, 'headline': 'Closure', 'location_description': 'I-90', 'report': 'NEWCLOSURE'}}, *odd_ev]}), None
+        if 'winterroads' in u: return json.dumps([{'Id': i, 'RoadwayName': 'I-84', 'LocationDescription': 'x', 'EncodedPolyline': ENC, 'Overall Status': 'Dry', 'LastUpdated': T0} for i in range(60)] + odd_rd), None
+        if 'roadconditions' in u: return json.dumps([{'Id': i, 'RoadwayName': 'I-80 x', 'EncodedPolyline': UENC, 'RoadCondition': 'Dry', 'LastUpdated': T0} for i in range(40)] + odd_rd), None
+        if 'get/event' in u: return json.dumps([{'ID': 1, 'RoadwayName': 'I-84' if 'idaho' in u else 'I-80', 'EventType': 'closures', 'Description': 'NEWCLOSURE', 'Latitude': 43.6 if 'idaho' in u else 40.7, 'Longitude': -112, 'LastUpdated': T0}] + odd_ev), None
+        if 'mountainpasses' in u: return '[]', None
+        if 'Metadata' in u: return json.dumps({'road-weather-items': {'road-condition-list': [{'road-cond-id': 1, 'road-cond-desc': 'Dry'}]}}), None
+        loc = {'route-id': 'I84', 'location-name': 'x', 'start-location': {'start-lat': 45.6, 'start-long': -121}, 'end-location': {'end-lat': 45.7, 'end-long': -121.2}}
+        if 'RW/Reports' in u: return json.dumps({'road-weather-reports': [{'station-id': i, 'location': loc, 'road-conditions': {'road-cond-id': 1}, 'entry-time': iso} for i in range(12)] + odd_rd}), None
+        if 'Incidents' in u: return json.dumps({'incidents': [{'incident-id': 1, 'location': loc, 'headline': 'Closed', 'impact-desc': 'NEWCLOSURE', 'update-time': iso}] + odd_ev}), None
+        raise OSError(u)
+    return get
+for k in ('IDAHO_KEY', 'OREGON_KEY', 'UTAH_KEY'): os.environ[k] = 'x'
+for nm, c in (('montana', 'mt'), ('idaho', 'id'), ('oregon', 'or'), ('utah', 'ut')):
+    for what, oe, od in (('clean', [], []), ('odd notices', [None, 5, {}, {'Latitude': 'x', 'RoadwayName': 'I-84'}][:3], []), ('odd roads', [], [None, 7, 'x'])):
+        roads.get = server(oe, od)
+        with contextlib.redirect_stdout(io.StringIO()): v = keep[c]()
+        n0 = len(v.get('roads') or []); ok('%s reader, %s: new closure in, all good roads in' % (nm, what), 'failed' not in v and 'NEWCLOSURE' in str(v['events']) and n0 == {'mt': len(roads.STRETCH), 'id': 60, 'or': 12, 'ut': 40}[c], (v.get('failed'), n0))
+# repeated runs
+z = st('id'); [r.__setitem__(3, '') for r in z['roads']]; z['roads'][4][8] = 'Road closed'; z.pop('events'); z['failed'] = {'events': 'down'}; cur = old
+roads.time.time = lambda t=NOW: t
+for _ in range(30):
+    roads.idaho = lambda: copy.deepcopy(z); d, b, good = roads.merge('id', copy.deepcopy(z), cur['id'], NOW); cur = {**cur, 'id': d}
+ok('30 refused runs: one notice, not 30', sum(str(e[0]).startswith('road-') for e in cur['id']['events']) == 1, len(cur['id']['events']))
+z2 = st('id'); z2.pop('events'); z2['failed'] = {'events': 'down'}; d, b, good = roads.merge('id', z2, cur['id'], NOW); ok('roads good again: the old closed notice is gone', not any(str(e[0]).startswith('road-') for e in d['events']) and not any('closed' in str(r) for r in d['roads']) and d['rgot'] == int(NOW) and d['got'] == 111, d['events'])
+z3 = st('id'); z3['roads'] = z3['roads'][:1]; d, b, good = roads.merge('id', z3, {**g['id'], 'got': NOW - 3600}, NOW); ok('one road out of 100: the last full list is kept', len(d['roads']) == 100 and not good, b); d, b, good = roads.merge('id', z3, {**g['id'], 'got': NOW - 50 * H}, NOW); ok('but a shorter list that lasts two days is accepted', len(d['roads']) == 1 and good, b)
+ok('lane closed is not road closed', not roads.shuts('Left lane closed') and not roads.shuts('Shoulder closed') and roads.shuts('All lanes closed') and roads.shuts('Right lane open, road closed ahead') and roads.shuts('Pass closed') and roads.shuts('Chains required'))
 real = json.load(open(Path(__file__).parent / 'fixtures/real.json')); ok('real saved reports pass the checks', all(quality(c, real['roads'][c], real['roads']['made']) is None for c in NAMES), [quality(c, real['roads'][c], real['roads']['made']) for c in NAMES])
 print('%d of %d passed' % (n - bad, n)); sys.exit(bool(bad))
