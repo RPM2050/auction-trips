@@ -1,7 +1,7 @@
 """Road helper for Auction Trips (test copy).
 Copies Washington's pass reports and traffic alerts, and Montana's road reports, and Idaho's road conditions, for our routes into one small file, roads.json, on the "data" branch.
 Each state is handled on its own: if one is down, its last good copy stays, with its own time, so the page can say how old it is."""
-import base64, html, json, os, re, sys, time, urllib.error, urllib.request
+import base64, html, json, os, re, signal, sys, time, urllib.error, urllib.request
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 from zoneinfo import ZoneInfo
@@ -207,14 +207,28 @@ def gas():
 # When a state is refused, its last good copy stays exactly as it was. Then this looks through that state's notices one at a time
 # and ADDS any closure it can read. It never removes or changes anything, so it can only make the app more careful, never less.
 SHUT = re.compile(r'clos|impass|blocked|chains? (?:are )?required|not advised|no travel|detour', re.I)
+REFUSED = []
 LEFT = [75.0]       # seconds it may spend in one run, so a slow state can't stop the others from being saved
 
 def once(url, head=None):
-    if LEFT[0] <= 0: raise ValueError('out of time')
-    t = time.time()
+    """One try, with a hard stop at 15 seconds even if the server drips its answer out slowly."""
+    if LEFT[0] <= 1: raise ValueError('out of time')
+    def stop(*a): raise TimeoutError('took too long')
+    t = time.time(); was = signal.signal(signal.SIGALRM, stop); signal.setitimer(signal.ITIMER_REAL, min(15, LEFT[0]))
     try:
         with urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': 'AuctionTrips-test/1.0 (github.com/RPM2050)', **(head or {})}), timeout=15) as r: return json.loads(r.read().decode('utf-8-sig'))
-    finally: LEFT[0] -= time.time() - t
+    finally: signal.setitimer(signal.ITIMER_REAL, 0); signal.signal(signal.SIGALRM, was); LEFT[0] -= time.time() - t
+
+def clean(v):
+    """Broken characters and impossible numbers would stop the file from saving or from opening on a phone."""
+    if isinstance(v, str): return v.encode('utf-8', 'replace').decode()
+    if isinstance(v, float): return v if v == v and abs(v) != float('inf') else None
+    if isinstance(v, dict): return {clean(str(k)): clean(x) for k, x in v.items()}
+    return [clean(x) for x in v] if isinstance(v, (list, tuple)) else v
+
+def same(k, x):
+    """What makes two notices the same one: its ID and its words."""
+    return str(x[0]), re.sub(r'^Road closed\. ', '', words(x[5] if k == 'wa' else x[3])).lower()
 
 def words(*v):
     """Any values as one line of text, whatever shape they came in."""
@@ -235,7 +249,7 @@ def found(k):
         for x in many(items):
             try: r = f(x)
             except Exception: r = None
-            if r and SHUT.search(words(r[2], r[3], r[4], r[5]) if k == 'wa' else words(r[2], r[3])) : rows.append(r)
+            if r and SHUT.search(words(r[4], r[5], r[10]) if k == 'wa' else words(r[1], r[2], r[3])): rows.append([str(r[0]) if not isinstance(r[0], (int, str)) else r[0], *r[1:]])
     if k == 'wa':
         def f(a):
             r, loc = str(a['StateRouteId']).zfill(3), a['StartRoadwayLocation']; mp = fl(loc['MilePost'])
@@ -248,7 +262,7 @@ def found(k):
     elif k == 'mt':
         def f(x):
             lon, lat = map(fl, x['geometry']['coordinates'][:2]); p = x['properties']
-            if -116.1 < lon < -108.2 and 44.4 < lat < 48.2: return [str(p.get('event_id')), words(p.get('headline')) or 'Notice', words(p.get('location_description')), words(p.get('headline'), p.get('report'))[:400], sec(p.get('last_update')), round(lat, 3), round(lon, 3)]
+            if -116.1 < lon < -108.2 and 44.4 < lat < 48.2: return [str(p.get('event_id')), words(p.get('headline')) or 'Notice', words(p.get('location_description')), words(p.get('report'))[:400], sec(p.get('last_update')), round(lat, 3), round(lon, 3)]
         each(once(MT + '/geojson/icons/metadata/icons.events.geojson')['features'], f)
     elif k in ('id', 'ut'):
         def f(x):
@@ -256,14 +270,14 @@ def found(k):
             mine = any(q in IDROADS for q in re.split(r'[/,& ]+', re.sub(r'(?<=[A-Z])[- ](?=\d)', '', n))) if k == 'id' else re.search(r'I-(15|80|84|215)\b', n) and la >= 40.6
             if not mine or not la or not lo or 0 < end < now: return
             full = x.get('IsFullClosure') is True; text = words(x.get('Description'))[:900]
-            return [x.get('ID'), n, words(x.get('EventType')), text if not full or SHUT.search(text) else 'Road closed. ' + text, sec(x.get('LastUpdated')), sec(x.get('StartDate')), end, round(la, 3), round(lo, 3)] + ([full] if k == 'ut' else [])
+            return [x.get('ID'), n, words(x.get('EventType')), text if not full or SHUT.search(text) else 'Road closed. ' + text, sec(x.get('LastUpdated')), sec(x.get('StartDate')), end, round(la, 3), round(lo, 3), full]
         each(once('%s/v2/get/event?key=%s&format=json' % ((ID, os.environ.get('IDAHO_KEY', '').strip()) if k == 'id' else (UT, os.environ.get('UTAH_KEY', '').strip()))), f)
     else:
         def f(x):
             loc = x['location']; a = sub(loc, 'start-location'); la, lo = fl(a['start-lat']), fl(a['start-long']); sc = sub(x, 'schedule', 'project-schedule')
             if not la or not lo or x.get('is-active') is False: return
             t = lambda v: when(v) if isinstance(v, str) else 0
-            return [x.get('incident-id'), re.sub(r'^I-?', 'I-', words(loc.get('route-id'))), words(x.get('headline'))[:120], words(loc.get('location-name'), x.get('impact-desc'), x.get('comments'))[:900], t(x.get('update-time')), t(sc.get('start-date-time')), t(sc.get('end-date-time')), round(la, 3), round(lo, 3)]
+            return [x.get('incident-id'), re.sub(r'^I-?', 'I-', words(loc.get('route-id'))), words(x.get('headline'))[:120], words(loc.get('location-name'), x.get('impact-desc'), x.get('comments'))[:900], t(x.get('update-time')), t(sc.get('start-date-time')), t(sc.get('end-date-time')), round(la, 3), round(lo, 3), False]
         d = once('%s/Incidents?RouteId=I84,I82,I205' % OR, {'Ocp-Apim-Subscription-Key': os.environ.get('OREGON_KEY', '').strip(), 'Accept': 'application/json'})
         each(d.get('incidents') or sub(d, 'response-groups', 'events'), f)
     return rows
@@ -271,9 +285,9 @@ def found(k):
 def rescue(k, o):
     """The last good copy, plus any new closure that can be read. "base" is how many notices were in the last good copy, so additions are made fresh each run and never pile up."""
     try:
-        half = 'alerts' if k == 'wa' else 'events'; n = o.get('base', len(o[half])); base = o[half][:n]; same = {json.dumps(x) for x in base}
+        half = 'alerts' if k == 'wa' else 'events'; n = o.get('base', len(o[half])); base = o[half][:n]; known = {same(k, x) for x in base}
         out = {q: v for q, v in o.items() if q not in ('base', 'egot')}; out[half] = base
-        try: new = [x for x in found(k) if json.dumps(x) not in same]
+        try: new = [clean(x) for x in found(k) if same(k, x) not in known]
         except Exception as e: print('::warning::%s closures could not be checked: %s' % (k, type(e).__name__)); return {**o}
         if new: print('::warning::%s: added %d closures to the last good copy' % (k, len(new))); return {**out, half: base + new, 'base': n, 'egot': int(time.time())}
         return out
@@ -284,7 +298,7 @@ def build(old):
     d, bad = {'made': int(time.time())}, []
     for k, f in (('wa', washington), ('mt', montana), ('id', idaho), ('or', oregon), ('ut', utah)):
         try: d[k] = {'got': int(time.time()), **f()}
-        except Exception as e: bad.append('%s: %s' % (k, e)); d[k] = rescue(k, old.get(k))
+        except Exception as e: bad.append('%s: %s' % (k, e)); d[k] = old.get(k); REFUSED.append(k)
     states = len(bad)
     try: d['gas'] = {'got': int(time.time()), **gas()}
     except Exception as e: bad.append('gas: %s' % e); d['gas'] = old.get('gas')
@@ -303,10 +317,17 @@ if __name__ == '__main__':
     except FileNotFoundError: pass
     except urllib.error.HTTPError as e:
         if e.code != 404: raise
-    d, bad, states = build(old)
+    REFUSED.clear(); d, bad, states = build(old)
     for b in bad: print('::warning::Kept the last good copy. ' + b)
-    text = json.dumps(d, ensure_ascii=False, separators=(',', ':'))
-    if states == 5: sys.exit('Every state failed, so nothing was changed.')
-    if out: open(out, 'w').write(text)
-    else: api('PUT', 'contents/roads.json', {'message': 'Road reports', 'branch': 'data', 'content': base64.b64encode(text.encode()).decode(), **({'sha': sha} if sha else {})})
+    def save(d, sha):
+        text = json.dumps(clean(d), ensure_ascii=False, separators=(',', ':'), allow_nan=False)
+        if out: open(out, 'w', encoding='utf-8').write(text); return sha
+        return api('PUT', 'contents/roads.json', {'message': 'Road reports', 'branch': 'data', 'content': base64.b64encode(text.encode()).decode(), **({'sha': sha} if sha else {})})['content']['sha']
+    # Save what every state sent first. Only then look for closures in the states that were refused, and save again if there are any.
+    if states < 5: sha = save(d, sha)
+    try:
+        more = {k: rescue(k, d.get(k)) for k in REFUSED}; added = [k for k in REFUSED if more[k] != d.get(k)]
+        if added: d.update({k: more[k] for k in added}); save({**d, 'made': old.get('made', d['made'])} if states == 5 else d, sha)
+    except Exception as e: print('::warning::The extra look for closures stopped: %s' % type(e).__name__)
+    if states == 5: sys.exit('Every state failed. The last good copies were kept.')
     print(len((d['wa'] or {}).get('alerts', [])), 'Washington alerts,', len((d['mt'] or {}).get('roads', [])), 'Montana stretches,', len((d['id'] or {}).get('roads', [])), 'Idaho,', len((d['or'] or {}).get('roads', [])), 'Oregon,', len((d['ut'] or {}).get('roads', [])), 'Utah')

@@ -46,7 +46,10 @@ class Web:
 roads.gas = lambda: {}; LOG = io.StringIO()
 def run(web, old):
     roads.urllib.request.urlopen = web; roads.LEFT[0] = 75
-    with contextlib.redirect_stdout(LOG): return roads.build(old)
+    with contextlib.redirect_stdout(LOG):
+        roads.REFUSED.clear(); d, b, k = roads.build(old)
+        for c in roads.REFUSED: d[c] = roads.rescue(c, d[c])
+        return d, b, k
 half = lambda c: 'alerts' if c == 'wa' else 'events'
 A = {c: [note(c, 1, 'I-90 closed by slide'), note(c, 2, 'Paving')] for c in N}; good, b, k = run(Web(A), {})
 ok('a clean run reads all five states', k == 0 and all(len(good[c][half(c)]) == 2 and 'base' not in good[c] for c in N), (b, k))
@@ -74,4 +77,45 @@ clock = [1e9 + 0]; roads.time.time = lambda: clock[0]; roads.urllib.request.urlo
 with contextlib.redirect_stdout(LOG): [roads.rescue(c, old[c]) for c in N for _ in range(4)]
 ok('slow states: the extra look stops after 75 seconds', clock[0] - c0 <= 90, clock[0] - c0); roads.time.time = t
 ok('no key in any message', 'SECRETKEY' not in LOG.getvalue(), LOG.getvalue()[-300:])
+# the real program: saves first, looks second
+import runpy, tempfile
+def program(web, old, late=None):
+    """Runs helper/roads.py as GitHub does, saving to a file. Returns (what was saved each time, how it ended)."""
+    p = tempfile.mktemp(); open(p, 'w').write(json.dumps(old)); saves = []; ro = open; sys.argv = ['roads.py', p]
+    import builtins, urllib.request as U
+    U.urlopen = web if not late else late(web, saves)
+    class W(io.StringIO):
+        def write(s, t): ro(p, 'w', encoding='utf-8').write(t); saves.append(json.loads(ro(p, encoding='utf-8').read(), parse_constant=lambda c: 1 / 0)); return len(t)
+    builtins.open = lambda f, m='r', *a, **k: W() if f == p and 'w' in m else ro(f, m, *a, **k)
+    try:
+        with contextlib.redirect_stdout(LOG): runpy.run_path(str(Path(__file__).parent.parent / 'helper/roads.py'), run_name='__main__')
+        end = 'ok'
+    except SystemExit as e: end = str(e.code)
+    except BaseException as e: end = 'CRASH ' + repr(e)
+    finally: builtins.open = ro
+    return saves, end
+w = Web({**A, 'id': [None, note('id', 3, NEW)], 'wa': [note('wa', 9, 'I-90 closed, WA new')]}); sv, end = program(w, old)
+ok('program: other states are saved first, then the added closure', end == 'ok' and len(sv) == 2 and 'WA new' in json.dumps(sv[0]) and 'new slide' not in json.dumps(sv[0]) and 'new slide' in json.dumps(sv[1]['id']) and 'WA new' in json.dumps(sv[1]), (end, len(sv)))
+sv, end = program(Web(A), old); ok('program: a clean run saves once', end == 'ok' and len(sv) == 1, (end, len(sv)))
+for nm, x in (('half an emoji', {'Description': 'Road closed \ud83d now'}), ('NaN as its ID', {'ID': float('nan')}), ('endless number', {'LastUpdated': float('inf')})):
+    sv, end = program(Web({**A, 'id': [None, {**note('id', 3, NEW), **x}], 'wa': [note('wa', 9, 'I-90 closed, WA new')]}), old); ok('program: closure with %s: everything saved and readable' % nm, end == 'ok' and len(sv) == 2 and 'losed' in json.dumps(sv[-1]['id']['events'][2:]) and 'WA new' in json.dumps(sv[-1]), (end, len(sv)))
+sv, end = program(Web({**A, 'id': [*A['id'], note('id', 3, 'Slide \ud83d')]}), old); ok('program: a broken character in an accepted state no longer stops the save', end == 'ok' and len(sv) == 1, end)
+w = Web({c: [None, note(c, 3, NEW)] for c in N}); w.ok = False; sv, end = program(w, old); ok('program: all five refused: added closures saved, run still reports failure', len(sv) == 1 and all('new slide' in json.dumps(sv[0][c]) for c in N) and end.startswith('Every state') and sv[0]['made'] == old['made'], (end, len(sv)))
+sv, end = program(down, old); ok('program: everything down: nothing saved, reports failure', not sv and end.startswith('Every state'), (end, len(sv)))
+def killer(web, saves): # the job is stopped during the extra look
+    def g(req, timeout=0):
+        if timeout == 15: raise KeyboardInterrupt
+        return web(req, timeout)
+    return g
+sv, end = program(Web({**A, 'id': [None]}), old, killer); ok('program: stopped during the extra look: the first save is already done', len(sv) == 1 and sv[0]['wa']['got'] > 111, (end, len(sv)))
+class Drip:
+    headers = {}
+    def __enter__(s): return s
+    def __exit__(s, *a): pass
+    def read(s): time.sleep(40)
+roads.urllib.request.urlopen = lambda *a, **k: Drip(); roads.LEFT[0] = 2.5; t1 = time.time()
+with contextlib.redirect_stdout(LOG): r0 = roads.rescue('id', old['id'])
+ok('a server that drips is cut off on time', time.time() - t1 < 4 and r0 == old['id'], time.time() - t1)
+for c in N:
+    d, _, _ = run(Web({**A, c: [None, *A[c]]}), old); ok('%s: a closure already known is not added twice' % c, len(d[c][half(c)]) == 2, d[c][half(c)])
 print('%d of %d passed' % (n - bad, n)); sys.exit(bool(bad))
