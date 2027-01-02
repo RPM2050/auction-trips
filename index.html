@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Pass Runner</title><link rel="icon" type="image/png" href="favicon.png?v=10"><link rel="apple-touch-icon" href="apple-touch-icon.png?v=10"><link rel="manifest" href="manifest.webmanifest?v=10"><meta name="theme-color" content="#18211e"><meta name="apple-mobile-web-app-title" content="Pass Runner"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; font-src 'self'; manifest-src 'self'; img-src 'self' data: https://images.wsdot.wa.gov https://511.idaho.gov https://tripcheck.com https://mt.cdn.iteris-atis.com https://udottraffic.utah.gov; worker-src 'self'; connect-src https://api.weather.gov https://raw.githubusercontent.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; font-src 'self'; manifest-src 'self'; img-src 'self' data: https://tile.openstreetmap.org https://images.wsdot.wa.gov https://511.idaho.gov https://tripcheck.com https://mt.cdn.iteris-atis.com https://udottraffic.utah.gov; worker-src 'self'; connect-src https://api.weather.gov https://raw.githubusercontent.com; base-uri 'none'; form-action 'none'">
 <link rel="preload" href="overpass.woff2" as="font" type="font/woff2" crossorigin>
 <script>try{const t=JSON.parse(localStorage.getItem('at-theme'));if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
 <style>
@@ -32,7 +32,7 @@ button,select{font:inherit;color:inherit;cursor:pointer}button{touch-action:mani
 .sh{height:34px;width:auto;flex:none;display:block}.shs{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.shs .i{width:16px;height:16px;opacity:.75}
 /* top */
 header{background:var(--asph);color:#fff;padding:max(10px,env(safe-area-inset-top)) 0 12px}
-.br{display:flex;gap:8px;align-items:center;font-weight:700;font-size:15px;color:#c4d0ca}.br img{border-radius:7px}.br span{margin-left:auto;font-weight:600;font-size:14px}
+.br{display:flex;gap:8px;align-items:center;font-weight:700;font-size:15px;color:#c4d0ca}.br img{border-radius:7px}.br b{flex:1;line-height:1.1}.br span{display:block;font-weight:600;font-size:13px;margin-top:2px;opacity:.85}.mode{min-height:44px;padding:6px 13px;border-color:#ffffff55;color:#fff;font-size:15px;white-space:nowrap}
 .ic{display:grid;place-items:center;width:48px;height:48px;border:0;border-radius:14px;background:var(--asph2);color:#fff;flex:none}.br .ic{height:44px;width:44px;background:none}
 .go{display:flex;gap:10px;margin-top:4px}.pick{flex:1;display:flex;align-items:center;gap:10px;text-align:left;background:var(--asph2);border:0;border-radius:14px;color:#fff;min-height:58px;padding:6px 14px}.pick .i{color:var(--yel)}.pick span{flex:1;line-height:1.15}.pick small{display:block;font-size:14px;color:#c4d0ca;font-weight:500}.pick strong{font-size:23px;font-weight:800;letter-spacing:-.01em}.go .ic{height:auto;width:58px}.go .ic[aria-pressed=true]{background:var(--yel);color:#141d1a}.go .ic .i{transition:transform .35s var(--pop)}.go .ic[aria-pressed=true] .i{transform:rotate(180deg)}
 #hero{background:var(--asph)}#map{width:100%;display:block;touch-action:manipulation}#map .land{fill:#2b3a35;stroke:#4a5e56}#map .out{fill:#2b3a35;fill-rule:evenodd}#map .o{fill:none;stroke:#fff;stroke-opacity:.2;stroke-linejoin:round}#map .cs{fill:none;stroke:#0c1210;stroke-linejoin:round;stroke-linecap:round}#map .on{fill:none;stroke:var(--yel);stroke-linejoin:round;stroke-linecap:round}#map text{font-weight:700;fill:#fff;paint-order:stroke;stroke:#18211e;stroke-linejoin:round}#map .st{fill:#8ba197;stroke:none;font-weight:600}#map .hit{cursor:pointer;fill:transparent}
@@ -50,6 +50,13 @@ header{background:var(--asph);color:#fff;padding:max(10px,env(safe-area-inset-to
 .rigr.ed{grid-template-columns:minmax(0,1fr) 64px}.rigr.ed .ic{width:64px;align-content:center;gap:2px}.rigr.ed .ic small{font-size:13px;font-weight:700}.rigr .tile .t{margin:4px 0}.stp.one p{margin:6px 0 0}
 .ra{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;margin-top:6px;padding:6px 2px;background:none;border:0;color:inherit;font:inherit;font-size:15px;text-align:left;cursor:pointer}.ra .mk{flex:none}.ra.v1,.ra.v2{padding:8px 12px;border-radius:12px;font-weight:700}.ra.v1{background:var(--yel);color:#141d1a}.ra.v2{background:#b3261e;color:#fff}
 .old.stop{background:#b3261e;color:#fff}
+/* everyday */
+.evh{display:flex;justify-content:space-between;align-items:center}.b.sl{min-height:44px;padding:6px 16px;font-size:16px}.chips{display:flex;gap:8px;overflow-x:auto;margin:12px -16px 0;padding:2px 16px 4px;scrollbar-width:none}.chips.wrap{flex-wrap:wrap;margin:10px 0 0;padding:0}.chip{flex:none;display:inline-flex;align-items:center;gap:7px;min-height:44px;border:2px solid var(--ln);background:none;border-radius:22px;padding:6px 15px;font-weight:700;font-size:15.5px}.chip .i{width:20px;height:20px}.chip[aria-pressed=true]{background:var(--sign);border-color:var(--sign);color:#fff}
+.tile.pl{grid-template-columns:44px minmax(0,1fr) auto}.tile.pl::after{display:none}.tile.pl .sm{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}.tile.pl strong{overflow-wrap:anywhere}.tile.pl[aria-pressed=true] em{background:var(--yel);color:#141d1a;font-size:22px}
+#evbar{position:fixed;inset:auto 0 0;z-index:6;background:var(--asph);color:#fff;padding:10px 0 calc(12px + env(safe-area-inset-bottom));border-top:1px solid #33413c}#evbar .b{width:100%}#evbar .gold{min-height:60px;font-size:20px;margin-top:10px;overflow-wrap:anywhere}.evb{display:flex;gap:10px}.evb .cell{flex:1;background:var(--asph2);color:#c4d0ca;padding-left:14px}.evb .cell select{width:calc(100% + 26px);margin:-22px -12px 0 -14px;padding:24px 28px 8px 14px;color:#fff}#evbar .evb .b{width:auto;border-color:#ffffff66;color:#fff}body.evon{padding-bottom:calc(200px + env(safe-area-inset-bottom))}
+.evs{display:grid;grid-template-columns:30px minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:12px 0}.evs+.evs{border-top:1px solid var(--ln)}.evs>b{font-size:22px}.evs strong{display:block;font-size:18px;overflow-wrap:anywhere}.evs select,.nmf select{width:100%;min-height:48px;margin-top:5px;border:0;border-radius:12px;background:var(--card);color:var(--ink);padding:8px 12px;font-size:16px;font-weight:600}.evs .ic{background:var(--card);color:var(--ink)}.evs .ic:disabled{opacity:.3}
+.ev2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}.ev2 .b{padding:9px 8px}.lk{background:none;border:0;padding:8px 0;color:var(--link);text-decoration:underline;font-weight:600}
+#evmap{position:relative;height:46vh;height:46dvh;min-height:220px;margin-top:10px;border-radius:16px;overflow:hidden;background:#dfe5df;touch-action:none;cursor:grab}#evt2 img{position:absolute;top:0;left:0;width:256px;height:256px;user-select:none;pointer-events:none}.evpin{position:absolute;left:50%;top:50%;transform:translate(-50%,-92%);color:#c8281d;pointer-events:none;filter:drop-shadow(0 2px 2px #0006)}.evpin .i{width:48px;height:48px;fill:#fff}.evz{position:absolute;right:10px;top:10px;display:grid;gap:8px}.evz .ic{background:#18211e;color:#fff}.evc{position:absolute;right:0;bottom:0;background:#ffffffd9;color:#141d1a;font-size:12px;padding:3px 7px}
 /* plan */
 .form{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}.cell{position:relative;display:block;background:var(--card);border-radius:14px;padding:9px 12px 0 46px;font-size:14px;color:var(--dim);font-weight:600;min-height:62px}.cell>.i{position:absolute;left:13px;top:19px;color:var(--link)}.cell select{display:block;width:calc(100% + 58px);margin:-26px -12px 0 -46px;padding:26px 24px 8px 46px;border:0;border-radius:14px;background:none;color:var(--ink);font-weight:700;font-size:17px;line-height:1.3;appearance:none;text-overflow:ellipsis;min-height:62px}.cell select option{color:#141d1a;background:#fff}.cell::after{content:"";position:absolute;right:14px;top:26px;width:7px;height:7px;border:solid var(--dim);border-width:0 2.500px 2.500px 0;transform:rotate(45deg);pointer-events:none}.full{grid-column:1/-1}
 header .cell{background:var(--asph2);color:#c4d0ca;margin-top:10px}header .cell select{color:#fff}header .cell>.i{color:var(--yel)}
@@ -94,10 +101,11 @@ nav{position:fixed;inset:auto 0 0;z-index:5;background:var(--asph);color:#c4d0ca
 @media(prefers-reduced-motion:no-preference){.in-v{animation:iv .32s cubic-bezier(.2,.9,.3,1)}@keyframes iv{from{transform:translateY(14px);opacity:0}}nav a[aria-current] .i{animation:nb .4s var(--pop)}@keyframes nb{from{transform:scale(.6)}}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after,*::backdrop{animation:none!important;transition:none!important}}
 </style></head><body>
-<header><div class="w"><div class="br"><img src="icon-192.png?v=10" alt="" width="28" height="28">Pass Runner<span>RPM 2050</span><button class="ic" id="th" type="button"></button></div><h1 class="vh" id="h1">Pass Runner</h1>
+<header><div class="w"><div class="br"><img src="icon-192.png?v=10" alt="" width="28" height="28"><b>Pass Runner<span>RPM 2050</span></b><button type="button" class="b mode" id="mode"></button><button class="ic" id="th" type="button"></button></div><h1 class="vh" id="h1">Pass Runner</h1>
 <div class="go" id="trip"><button class="pick" id="pick" type="button"></button><button class="ic" id="swap" type="button"></button></div>
 <label class="cell" id="l-rt">Route<select id="f-rt"></select></label><button type="button" class="ra" id="ra" aria-haspopup="dialog"></button></div></header>
 <main>
+<div id="v-go" hidden><div id="ev"></div></div>
 <div id="v-trip" hidden><div id="tv"></div></div>
 <div id="v-drive">
 <div id="hero"><svg id="map" role="group" aria-label="Map of the route. Each stop opens its road, cameras and forecast."></svg></div>
@@ -119,6 +127,7 @@ nav{position:fixed;inset:auto 0 0;z-index:5;background:var(--asph);color:#c4d0ca
 <div id="v-cameras" hidden><section><div class="w"><h2>Cameras</h2><p class="sm lead">In driving order. Tap one to see it full size. After dark, many go black.</p><p style="margin-top:12px"><button class="b" id="rf" type="button"></button></p><div id="cams"></div></div></section></div>
 <div id="v-pack" hidden><section><div class="w"><h2>Before you leave</h2><p class="lead" id="pn" role="status"></p><div class="pb"><i id="pbi"></i></div><ul class="k" id="chk"></ul><p style="margin-top:14px"><button class="b" id="clr" type="button">Clear the list for a new trip</button></p></div></section><section><div class="w"><h2>Chain rules</h2><div id="chn"></div></div></section></div>
 </main>
+<div id="evbar" hidden></div>
 <nav aria-label="Sections"><div id="nav"></div></nav>
 <div id="go" role="dialog" aria-modal="true" aria-labelledby="go-t" hidden><div class="gtop"><strong id="go-t"></strong><button type="button" class="b" id="go-all" data-go="all">Whole route</button><button type="button" class="ic" id="go-x" data-go="close" aria-label="Close"></button></div><svg id="go-map" role="img" aria-label="Map following your location"></svg><div class="gin"><div class="old" id="go-msg" role="status" hidden></div><div id="go-list"></div><div class="gend"><a class="b gold" id="go-nav" href="#">Google directions</a><button type="button" class="b" data-go="end">End this drive</button></div></div></div>
 <dialog id="sheet" aria-labelledby="sht"><div class="top"><div class="w"><h2 id="sht"></h2><button class="ic" type="button" data-x aria-label="Close"></button></div></div><div class="in"><div class="w" id="shb"></div></div></dialog>
@@ -135,6 +144,7 @@ nav{position:fixed;inset:auto 0 0;z-index:5;background:var(--asph);color:#c4d0ca
 <script src="trips/belgrade.js?v=10"></script>
 <script src="trips/billings.js?v=10"></script>
 <script src="fuel.js?v=12"></script>
-<script src="art.js?v=11"></script>
-<script src="app.js?v=27"></script>
+<script src="art.js?v=12"></script>
+<script src="everyday.js?v=1"></script>
+<script src="app.js?v=28"></script>
 </body></html>

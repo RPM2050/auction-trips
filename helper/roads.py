@@ -227,8 +227,9 @@ def clean(v):
     return [clean(x) for x in v] if isinstance(v, (list, tuple)) else v
 
 def same(k, x):
-    """What makes two notices the same one: its ID and its words."""
-    return str(x[0]), re.sub(r'^Road closed\. ', '', words(x[5] if k == 'wa' else x[3])).lower()
+    """What makes two notices the same one: its ID, its words, and anything that says how closed it is or for how long."""
+    tail = [x[4], words(x[10]), x[11]] if k == 'wa' else [] if k == 'mt' else [sec(x[5]), sec(x[6]), *[bool(v) for v in x[9:10]]]
+    return json.dumps([str(x[0]), re.sub(r'^Road closed\. ', '', words(x[5] if k == 'wa' else x[3])).lower(), *tail], default=str)
 
 def words(*v):
     """Any values as one line of text, whatever shape they came in."""
