@@ -76,6 +76,9 @@ def slow(req, timeout=0): clock[0] += 15; raise OSError('slow')
 clock = [1e9 + 0]; roads.time.time = lambda: clock[0]; roads.urllib.request.urlopen = slow; roads.LEFT[0] = 75; c0 = clock[0]
 with contextlib.redirect_stdout(LOG): [roads.rescue(c, old[c]) for c in N for _ in range(4)]
 ok('slow states: the extra look stops after 75 seconds', clock[0] - c0 <= 90, clock[0] - c0); roads.time.time = t
+base = {**note('id', 3, 'Bridge work near Exit 62'), 'IsFullClosure': False, 'PlannedEndDate': NOW + 3600}; g3, _, _ = run(Web({**A, 'id': [base]}), {}); g3['id']['got'] = 111
+for nm, ch in (('becomes a full closure', {'IsFullClosure': True}),): d, _, _ = run(Web({**A, 'id': [None, {**base, **ch}]}), g3); ok('a known notice that %s with the same words is added' % nm, len(d['id']['events']) == 2 and 'Road closed' in d['id']['events'][1][3], d['id']['events'])
+cb = {**base, 'Description': 'Road closed at Exit 62'}; g4, _, _ = run(Web({**A, 'id': [cb]}), {}); d, _, _ = run(Web({**A, 'id': [None, {**cb, 'PlannedEndDate': NOW + 3 * 86400}]}), g4); ok('a closure whose end moves later is added', len(d['id']['events']) == 2, d['id']['events'])
 ok('no key in any message', 'SECRETKEY' not in LOG.getvalue(), LOG.getvalue()[-300:])
 # the real program: saves first, looks second
 import runpy, tempfile
