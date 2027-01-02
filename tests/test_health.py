@@ -146,5 +146,70 @@ ok('30 refused runs: one notice, not 30', sum(str(e[0]).startswith('road-') for 
 z2 = st('id'); z2.pop('events'); z2['failed'] = {'events': 'down'}; d, b, good = roads.merge('id', z2, cur['id'], NOW); ok('roads good again: the old closed notice is gone', not any(str(e[0]).startswith('road-') for e in d['events']) and not any('closed' in str(r) for r in d['roads']) and d['rgot'] == int(NOW) and d['got'] == 111, d['events'])
 z3 = st('id'); z3['roads'] = z3['roads'][:1]; d, b, good = roads.merge('id', z3, {**g['id'], 'got': NOW - 3600}, NOW); ok('one road out of 100: the last full list is kept', len(d['roads']) == 100 and not good, b); d, b, good = roads.merge('id', z3, {**g['id'], 'got': NOW - 50 * H}, NOW); ok('but a shorter list that lasts two days is accepted', len(d['roads']) == 1 and good, b)
 ok('lane closed is not road closed', not roads.shuts('Left lane closed') and not roads.shuts('Shoulder closed') and roads.shuts('All lanes closed') and roads.shuts('Right lane open, road closed ahead') and roads.shuts('Pass closed') and roads.shuts('Chains required'))
+# an odd item that IS the closure: read it, or keep the last copy and say so
+roads.time.time = time.time if False else (lambda t=NOW: t)
+def both_runs(c, first, second):
+    """Two runs of one state's real reader against the pretend server."""
+    o = None
+    for sv in (first, second):
+        roads.get = sv
+        with contextlib.redirect_stdout(io.StringIO()): o, b, good = roads.merge(c, keep[c](), o, NOW)
+    return o, b, good
+def one(c, **v):
+    """The pretend server, with its one closure notice changed."""
+    def get(u, head=None):
+        t, z = server([], [])(u); d = json.loads(t) if t[:1] in '[{' else t
+        if c == 'mt' and 'icons.events' in u: d['features'][0]['properties'].update(v.get('p', {})); d['features'][0].update(v.get('top', {}))
+        elif 'get/event' in u: d[0].update(v)
+        elif 'Incidents' in u: d['incidents'][0].update(v)
+        return (json.dumps(d) if not isinstance(d, str) else d), z
+    return get
+CASES = {'id': [dict(LastUpdated='2027-01-01T05:00:00'), dict(StartDate='soon'), dict(PlannedEndDate='later'), dict(Description=['NEWCLOSURE', 'x']), dict(EventType={'a': 'closures'}), dict(Latitude='43.6')],
+         'ut': [dict(LastUpdated='x'), dict(PlannedEndDate=[]), dict(Description={'a': 'NEWCLOSURE'}), dict(Latitude='40.7')],
+         'or': [{'update-time': 5}, {'impact-desc': ['NEWCLOSURE']}, {'comments': {'a': 1}}, {'schedule': {'project-schedule': {'end-date-time': 'x'}}}],
+         'mt': [dict(p=dict(last_update='noon')), dict(p=dict(report=['NEWCLOSURE'])), dict(p=dict(headline=None))]}
+for c, vs in CASES.items():
+    for v in vs:
+        o, b, good = both_runs(c, one(c, **v), one(c, **v)); ok('%s closure with an odd field is still read: %s' % (c, v), 'NEWCLOSURE' in str(o['events']) and good, (b, o['events']))
+WRECK = {'id': dict(Latitude={'x': 1}), 'ut': dict(RoadwayName='I-80', Latitude=[1]), 'or': dict(location='I84'), 'mt': dict(top=dict(geometry=None))}
+for c, v in WRECK.items():
+    o, b, good = both_runs(c, server([], []), one(c, **v)); ok('%s closure that truly cannot be read: last copy kept, not called up to date' % c, 'NEWCLOSURE' in str(o['events']) and not good, (good, b, o['events']))
+# five good notices beside the wrecked one
+def mixed(c, bad1):
+    def get(u, head=None):
+        t, z = server([], [])(u)
+        if 'get/event' not in u: return t, z
+        d = json.loads(t); g5 = [{**d[0], 'ID': 50 + k, 'Description': 'Roadwork'} for k in range(5)]; return json.dumps((d if not bad1 else [{**d[0], 'RoadwayName': {'I-84': 1} if c == 'x' else d[0]['RoadwayName'], 'PlannedEndDate': 0, 'IsFullClosure': True, 'EventType': 'closures', 'ID': 1, 'Latitude': 43.6 if c == 'id' else 40.7, 'Longitude': 10 ** 400}]) + g5), z
+    return get
+for c in ('id', 'ut'):
+    o, b, good = both_runs(c, mixed(c, 0), mixed(c, 1)); ok('%s wrecked closure beside five good notices: kept and flagged' % c, 'NEWCLOSURE' in str(o['events']) and len(o['events']) == 6 and not good and 'may be a closure' in str(b), (good, b, len(o['events'])))
+o, b, good = both_runs('id', server([], []), server([None, {}], [None])); ok('junk with nothing in it does not hold the state back', good, b)
+for c in ('id', 'ut'):
+    o, b, good = both_runs(c, server([], []), one(c, Latitude=None, Longitude=None)); ok('%s closure arrives with no place: last copy kept and flagged' % c, 'NEWCLOSURE' in str(o['events']) and not good, (good, b))
+    o, b, good = both_runs(c, server([{'ID': 77, 'RoadwayName': 'I-84, I-80', 'Description': 'sign', 'Latitude': None}], []), server([{'ID': 77, 'RoadwayName': 'I-84, I-80', 'Description': 'sign', 'Latitude': None}], [])); ok('%s minor notice with no place does not hold the state back' % c, good, b)
+# closed road rows with odd fields
+def rows(**v):
+    def get(u, head=None):
+        t, z = server([], [])(u)
+        if 'winterroads' not in u: return t, z
+        d = json.loads(t); [x.update(v) for x in d[:5]]; return json.dumps(d), z
+    return get
+for v in ({'Overall Status': 'Closed', 'LastUpdated': 'this morning'}, {'Overall Status': ['Closed', 'Ice']}, {'Overall Status': 'Closed', 'RoadwayName': ['I-84']}):
+    o, b, good = both_runs('id', server([], []), rows(**v)); ok('Idaho closed rows kept: %s' % v, sum('Closed' in str(x[3]) for x in o['roads']) == 5 and len(o['roads']) == 60 and good, (b, o['roads'][0]))
+w0 = {'alerts': {'items': [{'AlertID': 1, 'StateRouteId': '090', 'StartRoadwayLocation': 'x', 'HeadlineDescription': 'I-90 closed'}] * 1}}
+o1, k1 = old, None; d, b, k = wsdot([S, W, B]); first = d
+roads.get = lambda u, head=None: (json.dumps({'GetMountainPassConditionsResult': {'PassCondition': [S, W, B]}} if 'Mountain' in u else w0), None)
+with contextlib.redirect_stdout(io.StringIO()): o, b, good = roads.merge('wa', keep['wa'](), first['wa'], NOW)
+ok('Washington: its only alert cannot be read: last one kept, not called up to date', any('closed both' in a[5] for a in o['alerts']) and not good, b)
+# wording
+for t in ('Closed Drifting on shoulder', 'Closed due to avalanche. Detour: use exit 31 ramp', 'Roadway closed, shoulder work', 'I-90 closed, use exit 12 ramp to detour', 'All eastbound lanes closed, including ramps', 'Freeway closed. Left lane blocked by crash', 'Eastbound closed, westbound one lane', '3 lanes blocked', 'Impassable, shoulder drifting', 'Travel not advised, right lane drifting', 'Closed', 'Road closed', 'Chains required'): ok('full closure wording: ' + t, roads.shuts(t))
+for t in ('Left lane closed', 'Right shoulder closed', 'Shoulders are closed', 'On-ramp closed', 'Exit 12 closed', 'Single lane blocked', 'Dry', 'No restrictions'): ok('minor wording: ' + t, not roads.shuts(t))
+# K3, K4
+z = st('id'); [r.__setitem__(5, NOW - 192 * H) for r in z['roads']]; z['roads'][4][3] = 'Closed'; o, b, good = roads.merge('id', z, {**g['id'], 'got': NOW - 30 * H}, NOW); mk = [e for e in o['events'] if str(e[0]).startswith('road-')]
+ok('a refused list with a closed road posts a dated notice', len(mk) == 1 and mk[0][3].startswith('Reported '), mk)
+z = st('id'); z.pop('roads'); z['failed'] = {'roads': 'down'}; o, b, good = roads.merge('id', z, o, NOW); ok('the next run has no road list: the notice stays', len([e for e in o['events'] if str(e[0]).startswith('road-')]) == 1, o['events'])
+o, b, good = roads.merge('id', z, o, NOW); ok('and does not pile up', len([e for e in o['events'] if str(e[0]).startswith('road-')]) == 1); o, b, good = roads.merge('id', st('id'), o, NOW); ok('a good list clears it', not [e for e in o['events'] if str(e[0]).startswith('road-')] and good)
+pv = {**copy.deepcopy(g['wa'])}; pv['passes']['white'].update(t=int(NOW - 144 * H), road='Bare'); nw = st('wa'); nw['passes']['white'] = {'t': 0, 'road': 'Pass closed', 'rules': []}; o, b, good = roads.merge('wa', nw, pv, NOW); ok('a newly closed pass with no date does not borrow an old open date', o['passes']['white']['t'] == int(NOW), o['passes']['white'])
+o, b, good = roads.merge('wa', copy.deepcopy(nw), o, NOW + 9000); ok('and keeps the first time it was seen closed', o['passes']['white']['t'] == int(NOW), o['passes']['white'])
 real = json.load(open(Path(__file__).parent / 'fixtures/real.json')); ok('real saved reports pass the checks', all(quality(c, real['roads'][c], real['roads']['made']) is None for c in NAMES), [quality(c, real['roads'][c], real['roads']['made']) for c in NAMES])
 print('%d of %d passed' % (n - bad, n)); sys.exit(bool(bad))
