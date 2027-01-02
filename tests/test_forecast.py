@@ -40,6 +40,12 @@ with sync_playwright() as pw:
             if z['startTime'][:10] in('2027-01-01','2027-01-02'):z.update(temperature=15,probabilityOfPrecipitation={'value':95},shortForecast='Blizzard')
         q.fulfill(status=200,headers={'access-control-allow-origin':'*'},content_type='application/json',body=json.dumps(d))
     p.route('**/gridpoints/'+FU+'/hourly',one);p.evaluate("location.hash='#drive'");p.reload();settle(p);t0=p.inner_text('#ans .legs')
-    block[0]=0;p.evaluate("()=>{for(let i=0;i<6;i++)document.querySelector('#steps [data-k=lookout]').click()}");p.wait_for_timeout(1800);ok('quick taps ask for the forecast once',c[0]==1,c);t1=p.evaluate("()=>document.querySelector('#ans .legs').innerText");ok('a moved departure is announced on the stop and on the drive',t0!=t1 and 'New forecast for Lookout' in p.inner_text('#shb') and 'New forecast for Lookout' in p.evaluate("()=>document.getElementById('ans').innerText"),[t0,t1]);ok('no script errors after that',not p.errs,p.errs);p.context.close()
+    block[0]=0;p.evaluate("()=>{for(let i=0;i<6;i++)document.querySelector('#steps [data-k=lookout]').click()}");p.wait_for_timeout(1800);ok('quick taps ask for the forecast once',c[0]==1,c);t1=p.evaluate("()=>document.querySelector('#ans .legs').innerText");ok('a moved departure is announced on the stop and on the drive',t0!=t1 and 'New forecast for Lookout' in p.inner_text('#shb') and 'New forecast for Lookout' in p.evaluate("()=>document.getElementById('ans').innerText"),[t0,t1]);p.click('#sheet [data-x]');ok('and stays on the drive after closing','New forecast' in p.inner_text('#ans'))
+    d=copy.deepcopy(REAL)
+    for u in d['wx']:
+        if 'hourly' in u:
+            for z in d['wx'][u]['properties']['periods']:
+                if z['startTime'][:10] in('2027-01-04','2027-01-05'):z.update(temperature=15,probabilityOfPrecipitation={'value':95},shortForecast='Blizzard')
+    p.unroute('**/gridpoints/'+FU+'/hourly');p.context.box[0]=d;was=p.inner_text('#ans .legs');p.clock.fast_forward(16*60*1000);p.wait_for_timeout(9000);t=p.inner_text('#ans');ok('a later refresh that moves the plan again takes the message away',p.inner_text('#ans .legs')!=was and 'New forecast' not in t,t[:200]);ok('no script errors after that',not p.errs,p.errs);p.context.close()
     b.close()
 print(sum(res),'of',len(res),'passed');sys.exit(not all(res))

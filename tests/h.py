@@ -29,7 +29,7 @@ def settle(p,ms=6000):
     p.wait_for_function("()=>!document.querySelector('#ans .skel')&&document.querySelector('#ans').children.length>1",timeout=40000);p.wait_for_timeout(ms//2)
 def whole(p,sel):
     """Everything in part of the page, plus what opens behind each place on its warning list"""
-    t=p.inner_text(sel);L=p.locator(sel+' [data-g]')
+    p.evaluate("s=>document.querySelectorAll(s+' details').forEach(d=>d.open=true)",sel);t=p.inner_text(sel);L=p.locator(sel+' [data-g]')
     for i in range(L.count()):
-        L.nth(i).click();p.wait_for_timeout(40);t+='\n'+p.inner_text('#shb .al');p.click('#sheet [data-x]')
+        p.evaluate("s=>document.querySelectorAll(s+' details').forEach(d=>d.open=true)",sel);L.nth(i).click();p.wait_for_timeout(40);t+='\n'+p.inner_text('#shb .al');p.click('#sheet [data-x]')
     return t

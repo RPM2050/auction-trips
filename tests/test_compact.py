@@ -51,17 +51,17 @@ with sync_playwright() as pw:
     # trip tab
     p=page(b,ROOT,ls=LS,hash='#trip');trip(p)
     # every stop named in a trip warning opens with the trip's own time
-    L=p.locator('#tal [data-g]');n=L.count();bad=[]
+    p.evaluate("()=>document.querySelectorAll('#tal details').forEach(d=>d.open=true)");L=p.locator('#tal [data-g]');n=L.count();bad=[]
     for i in range(n):
         L.nth(i).click();p.wait_for_timeout(60);t=p.inner_text('#shb')
         if 'You’d be here' not in t or 'Watch for here' not in t:bad.append([i,t[:120]])
         p.click('#sheet [data-x]')
     ok('each place on the Trip list opens with your time there and its warnings',n and not bad,bad)
     a=p.evaluate("()=>{const z=X.chk().TR.win.L[0].z;return[z.k,z.dep,!!z.sl,z.st.map(s=>s[1])]}");ck=p.evaluate("()=>JSON.stringify([X.chk().id,X.chk().home])")
-    p.locator('#tal [data-g]:has-text("Lookout")').first.click();lk=p.locator('#shb p:has-text("Drive out")').first.inner_text();p.click('#sheet [data-x]');ok('opening a place leaves the trip as it was',ck==p.evaluate("()=>JSON.stringify([X.chk().id,X.chk().home])"))
+    g=p.locator('#tal [data-g]:has-text("Drive out")').first;gk=g.get_attribute('data-g');g.click();lk=p.locator('#shb p:has-text("Drive out")').first.inner_text();p.click('#sheet [data-x]');ok('opening a place leaves the trip as it was',ck==p.evaluate("()=>JSON.stringify([X.chk().id,X.chk().home])"))
     p.evaluate("location.hash='#drive'");p.wait_for_timeout(900);d=p.evaluate("()=>{const z=X.chk().cur;return[z.k,z.dep,!!z.sl,z.st.map(s=>s[1])]}")
     ok('Drive shows the same plan as Trip',a==d,[a[:3],d[:3]]);ok('and says so','Your trip plan' in p.inner_text('#ans'))
-    row=p.locator('#steps .stop button:has-text("Lookout")').locator('.wx').inner_text().replace('\n',' ');ok('Lookout reads the same on Trip and Drive',re.search(r'-?\d+°',row)[0] in lk,[row,lk])
+    row=p.locator(f'#steps .stop [data-k={gk}]').locator('.wx').inner_text().replace('\n',' ');ok('a stop reads the same on Trip and Drive',re.search(r'-?\d+°',row)[0] in lk,[row,lk])
     # choices
     p.click('[data-q=dates]');ok('Dates opens',p.is_visible('#f-day'));p.click('[data-q=routes]');ok('Routes opens and Dates closes',p.is_visible('#ways') and not p.is_visible('#f-day'));p.click('[data-q=rig]');ok('Truck opens',p.is_visible('#trk') and p.is_visible('#f-sp'))
     p.click('[data-q=routes]');r=p.locator('#ways .way[aria-pressed=false]').first;r.click();p.wait_for_timeout(500);ok('your own route choice wins',p.evaluate("()=>X.chk().way")!='' and 'Your trip plan' not in p.inner_text('#ans') and p.is_visible('#altb'));ok('and the comparison stays open to try another',p.is_visible('#ways') and p.locator('#ways .way[aria-pressed=true]').count()==1)
@@ -72,13 +72,13 @@ with sync_playwright() as pw:
     # one active plan, and anything else says so
     act=lambda:p.evaluate("()=>{const z=X.chk().TR.win.L[0].z;return[z.k,z.dep,!!z.sl]}");now=lambda:p.evaluate("()=>{const z=X.chk().cur;return[z.k,z.dep,!!z.sl]}")
     ok('no banner on the active plan',not p.is_visible('#alt') and act()==now())
-    p.click('[data-q=dates]');p.locator('#days .day:not([disabled])[aria-pressed=false]').first.click();p.wait_for_timeout(400);ok('another day is called an alternative','alternative' in p.inner_text('#alt') and 'Alternative' in p.inner_text('#ans') and 'Sat 2, 11 AM' in p.inner_text('#alt'),p.inner_text('#alt'))
+    p.click('[data-q=dates]');p.locator('#days .day:not([disabled])[aria-pressed=false]').first.click();p.wait_for_timeout(400);ok('another day is called an alternative','alternative' in p.inner_text('#alt') and 'Alternative' in p.inner_text('#ans') and 'Your plan: leave Sun 3, 5 AM' in p.inner_text('#alt'),p.inner_text('#alt'))
     p.evaluate('scrollTo(0,1200)');p.wait_for_timeout(150);ok('and still says so when scrolled down',p.evaluate("()=>{const r=document.getElementById('altn').getBoundingClientRect(),n=document.querySelector('nav').getBoundingClientRect();return r.height>=44&&Math.abs(r.bottom-n.top)<3}"))
     for t in('roads','cameras'):p.evaluate("t=>{location.hash='#'+t}",t);p.wait_for_timeout(300);ok(f'{t} says so too',p.is_visible('#alt'))
     p.evaluate("location.hash='#trip'");p.wait_for_timeout(300);ok('Trip always shows the active plan',not p.is_visible('#alt'));p.evaluate("location.hash='#drive'");p.wait_for_timeout(300)
     alt=now();p.click('#altu');p.wait_for_timeout(900);ok('Make this my plan changes the active plan on both tabs',act()==alt==now() and not p.is_visible('#alt'),[alt,act(),now()]);p.evaluate("()=>{const t=JSON.parse(localStorage['at-tour']);if(!t.pin.out)throw 1}")
     p.evaluate("location.hash='#trip'");p.wait_for_timeout(400);p.locator('[data-leg="0"]').click();p.click('#tun');p.wait_for_timeout(400);p.evaluate("location.hash='#drive'");p.wait_for_timeout(600);ok('a change made on Trip reaches Drive',act()==now()==a[:3],[act(),now()])
-    p.evaluate("location.hash='#trip'");p.wait_for_timeout(300);p.click('#tq [data-q=when]');p.select_option('#thd','11');p.wait_for_timeout(900);b2=act();p.evaluate("location.hash='#drive'");p.wait_for_timeout(600);ok('a new daily limit reaches Drive',act()==now()==b2,[b2,now()]);p.evaluate("location.hash='#trip'");p.wait_for_timeout(200);p.select_option('#thd','9');p.wait_for_timeout(700);p.evaluate("location.hash='#drive'");p.wait_for_timeout(500)
+    p.evaluate("location.hash='#trip'");p.wait_for_timeout(300);p.click('#tq [data-q=when]');p.select_option('#thd','8');p.wait_for_timeout(900);b2=act();p.evaluate("location.hash='#drive'");p.wait_for_timeout(600);ok('a new daily limit reaches Drive',act()==now()==b2,[b2,now()]);p.evaluate("location.hash='#trip'");p.wait_for_timeout(200);p.select_option('#thd','0');p.wait_for_timeout(700);p.evaluate("location.hash='#drive'");p.wait_for_timeout(500)
     p.click('#pick');p.click('[data-t=billings]');p.wait_for_timeout(4000);ok('a place that is not on the trip says so','trip plan' in p.inner_text('#alt') and 'Chehalis' in p.inner_text('#alt'),p.inner_text('#alt'));p.click('#altb');p.wait_for_timeout(2500);ok('and one tap comes back to the plan',act()==now() and not p.is_visible('#alt'),[act(),now()])
     # map
     ok('the map starts closed',not p.is_visible('#map'));p.click('#mapb');p.wait_for_timeout(300);ok('one tap opens it, with the stops on it',p.is_visible('#map') and p.locator('#map .hit').count()>5);p.locator('#map .hit').nth(2).click(force=True);ok('a stop on the map opens its place',p.is_visible('#sheet'));p.click('#sheet [data-x]');p.click('#mapb');ok('and it closes again',not p.is_visible('#map'))
@@ -87,6 +87,21 @@ with sync_playwright() as pw:
     bt=p.locator('#al details[open] [data-o]');
     if bt.count():bt.first.click();ok('a place inside a notice opens that place','Road now' in p.inner_text('#shb'));p.click('#sheet [data-x]')
     ok('no script errors on a whole trip',not p.errs,p.errs);p.context.close()
+    # no daily limit unless he sets one
+    for old in({'hd':9},{'hd':11},{}):
+        p=page(b,ROOT,ls={**LS,'at-tour':{'p':[C,D],'lv':'',**old}},hash='#trip');trip(p);t=p.evaluate("()=>document.getElementById('tv').textContent")+whole(p,'#tal');ok(f'limit is off, even with an old saved {old}',p.locator('#thd').input_value()=='0' and 'over your' not in t.lower(),t[:200])
+        L0=p.evaluate("()=>X.chk().TR.win.L.filter(l=>l.z).map(l=>[l.t,l.z.dr,!!l.z.sl])");ok('each long drive shows its hours and a place to stop',p.locator('#tv .ngt').count()>=len([x for x in L0 if x[1]>=9]),L0);p.context.close()
+    p=page(b,ROOT,ls={**LS,'at-tour':{'p':[C],'lv':'2027-01-02'}},hash='#trip');trip(p);z=lambda:p.evaluate("()=>{const z=X.chk().TR.win.L[0].z;return[z.k,z.dep,!!z.sl,z.dr]}");a=z();t=p.locator('#tv .ngt').first.inner_text();print('   ',a,t.replace('\n',' | '))
+    ok('the hours and the suggested stop are both there',('Suggested overnight' in t and 'About 12 hours' in t) or 'Overnight in' in t,t)
+    p.locator('[data-ng="0"]').click();p.wait_for_timeout(700);c=z();ok('one tap adds the stop, on the same route, at the time the button said',c[0]==a[0] and c[2]!=a[2] and (c[1]<a[1] if 'Leave' in t else c[1]==a[1]),[a,c]);p.evaluate("location.hash='#drive'");p.wait_for_timeout(700);d=p.evaluate("()=>{const z=X.chk().cur;return[z.k,z.dep,!!z.sl]}");ok('and Drive agrees',d==c[:3] and not p.is_visible('#alt'),[c,d]);p.click('#ngb');p.wait_for_timeout(700);ok('and Drive can take the stop out again',z()[:2]==c[:2] and z()[2]==a[2],[c,z()]);ok('no script errors',not p.errs,p.errs);p.context.close()
+    p=page(b,ROOT,ls=LS,hash='#trip');trip(p);p.click('#tq [data-q=when]');t=p.inner_text('#p-when');ok('the setting says it does not decide the law, and links the rule at this weight','t decide which rules apply' in t and 'federal driving-hour rules' in t,t);p.select_option('#thd','8');p.wait_for_timeout(700);L0=p.evaluate("()=>X.chk().TR.win.L.filter(l=>l.z).map(l=>Math.max(l.z.a,l.z.b))");t=p.evaluate("()=>document.getElementById('tv').textContent");ok('a limit still works when one is set',max(L0)<=8.5 or 'over your 8' in t,L0);p.reload();trip(p);ok('and is remembered',p.locator('#thd').input_value()=='8');p.context.close()
+    p=page(b,ROOT,ls=LS,hash='#trip');trip(p);a=z();g=p.locator('[data-ng="0"]');t=g.inner_text() if g.count() else '';print('   ',t)
+    if 'Leave' in t:
+        g.click();p.wait_for_timeout(700);c=z();due=p.evaluate("()=>X.chk().TR.win.L[0].z.end<=X.chk().TR.win.L[1].s");ok('the departure offered does stop overnight and still makes the pickup',c[2] and c[1]<a[1] and due,[a,c,due])
+    p.context.close()
+    p=page(b,ROOT,ls=ALONE);settle(p);t=p.inner_text('#ans');ok('Drive on its own shows the same choice','overnight' in t.lower(),t);s0=p.evaluate("()=>!!X.chk().cur.sl")
+    if p.locator('#ngb').count():p.click('#ngb');p.wait_for_timeout(500);ok('and it works there too',p.evaluate("()=>!!X.chk().cur.sl")!=s0)
+    p.context.close()
     # comparing routes
     p=page(b,ROOT,ls=ALONE);settle(p);p.click('[data-q=routes]');o0=p.locator('#ways .way strong').all_inner_texts()
     for k,i in(('hr',1),('c',2)):

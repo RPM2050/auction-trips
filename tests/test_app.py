@@ -12,7 +12,7 @@ RIG=lambda a,b:{'t':[{'i':'ra','n':'Truck','m':8.5,'g':52,'r':a}],'l':[{'i':'rb'
 T0=REAL['at']
 def go(b,hash='#trip',ps=None,tour=None,**k):
     ls={'at-trip':'chehalis',**(k.pop('ls',{}))}
-    if ps is not None:ls['at-tour']={'p':ps,'lv':'','hd':9,**(tour or {})}
+    if ps is not None:ls['at-tour']={'p':ps,'lv':'','hd':9,'lim':9,**(tour or {})}
     p=page(b,ROOT,ls=ls,hash='about:blank' if 0 else hash,**k);return p
 def ready(p):p.wait_for_function("()=>window.X&&X.chk().TR||document.querySelector('#tv .big')",timeout=40000);p.wait_for_timeout(2500)
 def wx(data,places,f):

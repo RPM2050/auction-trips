@@ -37,7 +37,7 @@ def go(b,data,ps,tour=None,hash='#trip',**k):
     nc0=b.new_context
     def nc(**a):c=nc0(**a);c.add_init_script('window.PR_TEST=x=>{window.X=x}');return c
     b.new_context=nc
-    try:p=hh.page(b,ROOT,data=data,hash=hash,ls={'at-trip':ps[0]['k'] if ps else 'chehalis','at-rigs':RIG,'at-tour':{'p':ps,'lv':'','hd':11,**(tour or {})},**k.pop('ls',{})},**k)
+    try:p=hh.page(b,ROOT,data=data,hash=hash,ls={'at-trip':ps[0]['k'] if ps else 'chehalis','at-rigs':RIG,'at-tour':{'p':ps,'lv':'','hd':11,'lim':11,**(tour or {})},**k.pop('ls',{})},**k)
     finally:b.new_context=nc0
     return p
 def done(p,ms=1500):p.wait_for_function("()=>window.X&&X.chk().TR&&!document.querySelector('#tv .skel')",timeout=60000);p.wait_for_timeout(ms+3000)
@@ -119,7 +119,7 @@ with sync_playwright() as pw:
     def cr(d):d['roads']['wa']['passes']['snoqualmie']['rules']=[['Eastbound','Chains required on all vehicles'],['Westbound','Chains required on all vehicles']];d['roads']['wa']['passes']['snoqualmie']['road']='Compact snow and ice'
     case(b,'M6 chains required is said in those words',cr,'Chains are required',ps=[P(a=20)],tour={'pin':{'out':['snoq',1798898400000,False],'home':None}})
     # M7, M8
-    case(b,'M7 driving limit counts the whole day',lambda d:0,'driving in one day',ps=[P('billings',a=14)],tour={'hd':8,'lv':'2027-01-02','pin':{'out':None,'home':['i90',1798927200000,True]}})
+    case(b,'M7 driving limit counts the whole day',lambda d:0,'driving in one day',ps=[P('billings',a=14)],tour={'hd':8,'lim':8,'lv':'2027-01-02','pin':{'out':None,'home':['i90',1798927200000,True]}})
     case(b,'M8 late drive between pickups',lambda d:0,'late into the night',ps=[P(d='2027-01-04',a=20),{**P('washougal',d='2027-01-05',a=9),'i':'r2'}],lvl=2)
     # M9
     d=clean();[d['wx'].pop(U(k,'p')) for k in('snoqualmie','white')];p=go(b,d,[P()]);done(p,9000);t=TV(p);ok('M9 no false banner for stops not on the plan',"didn’t load" not in t,t);p.context.close()
