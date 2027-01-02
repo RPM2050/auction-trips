@@ -128,6 +128,7 @@ with sync_playwright() as pw:
             return r.abort() if n[0]==1 else r.fallback()
         p.route('**/'+f+'*',once);p.evaluate("location.hash='#trip'");p.reload();p.wait_for_timeout(2500);trip(p);ok(f'{f} failing once fixes itself',n[0]>1 and p.evaluate("()=>X.chk().TR.win.L.filter(l=>l.t==='load').length")==2 and not p.is_visible('#prx'),n);p.context.close()
     p=page(b,ROOT,ls=LS,hash='#pack');p.route('**/app2.js*',lambda r:r.abort());p.evaluate("location.hash='#trip'");p.reload();p.wait_for_selector('#prx',timeout=30000);ok('if it keeps failing, it says so and the trip is still saved','saved trip is safe' in p.inner_text('#prx') and len(p.evaluate("JSON.parse(localStorage['at-tour']).p"))==2);p.unroute('**/app2.js*');p.click('#prx');trip(p);ok('and one tap tries again',not p.is_visible('#prx'));p.context.close()
+    p=page(b,ROOT,ls=ALONE,hash='#pack');p.add_init_script("for(const k of['localStorage','sessionStorage'])Object.defineProperty(window,k,{get(){throw Error('blocked')}})");p.evaluate("location.hash='#drive'");p.reload();p.wait_for_timeout(6000);ok('blocked storage does not bring up the loading bar',not p.is_visible('#prx') and p.is_visible('#ans'));p.context.close()
     # a wait always shows its red reason
     def gust(v,ks):
         d=copy.deepcopy(REAL)

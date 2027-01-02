@@ -197,7 +197,7 @@ const myStops=k=>{const m0=Object.fromEntries(T.routes[k].st),mi=T.routes[k].mi;
 const gmap=k=>{const r=T.routes[k],byN=Object.fromEntries(r.st.map(([q,m])=>[PLACES[q].n,m]));let last=0;let v=r.gm.map(w=>{const n=w.split(',')[0].replace('Kennewick','Tri-Cities').replace(' Visitor Center','');last=byN[n]??last+.1;return{o:last,w,n}}).filter(q=>!(here&&cur)||cur.st.slice(1,-1).some(a=>PLACES[a[0]].n===q.n));const s0=here&&cur?r.mi-cur.left:-1;v=[...v,...myStops(k).filter(q=>q.m>s0).map(q=>({o:q.o,w:q.n}))].sort((a,b)=>a.o-b.o);if(home)v.reverse();return'https://www.google.com/maps/dir/?api=1&travelmode=driving'+(here?'':'&origin='+encodeURIComponent(A().place))+'&destination='+encodeURIComponent(B().place)+'&waypoints='+encodeURIComponent(v.slice(0,9).map(q=>q.w).join('|'))};
 const hrs=x=>Math.round(x)+(Math.round(x)===1?' hour':' hours'),auto=()=>!day&&!way&&!here;
 /* How bad each warning is, as the verdict counted it. Anything that makes a drive a "wait" is red and never folded away */
-const SEV=new Map(),lev=(x,v)=>{SEV.set(x,v);return x};
+const SEV=new Map(),lev=(x,v)=>{SEV.set(x,Math.max(v,SEV.get(x)||0));return x};
 const reasons=z=>{const w=[[],[]],r=T.routes[z.k],oth=good().filter(k=>k!==z.k).map(k=>Z.find(q=>q.k===k&&(here||day==='now'||dayOf(q)===dayOf(z)))).filter(Boolean),worse=(r.trailer?oth:[]).filter(q=>q.max>z.max||(q.max===z.max&&q.sum>z.sum)),mt=z.st.filter(q=>climb(q[0]));
 if(!r.trailer)w[1].push('<b>Hard with a trailer in winter.</b> '+r.note);else if(!r.why&&r.extra)w[0].push(r.note);
 z.hz.forEach(q=>w[1].push(lev(q.t,q.v)));{const c=(z.rd||z.later)?.ch||[];if(c.length)w[1].push(`<b>Chains are required ${z.rd?'right now':'today'}</b> at ${names([...new Set(c)])}.`)}

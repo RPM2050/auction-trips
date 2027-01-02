@@ -7,8 +7,8 @@
 <script>
 /* If any part of the app doesn't arrive, try twice more, then use the last copy saved on the phone, then say so. Saved trips aren't touched. */
 var PRE=0;addEventListener('error',function(e){if(e.target&&e.target.tagName==='SCRIPT')PRE++},true);
-addEventListener('load',function(){setTimeout(function(){var n,S;try{S=sessionStorage;n=+S.prx||0;if(!PRE&&window.PROK)return S.removeItem('prx');if(n<2){S.prx=n+1;return setTimeout(function(){location.reload()},1200*(n+1))}
-if(!window.PROK&&n<3&&!/index\.html$/.test(location.pathname)){S.prx=3;return location.replace('index.html'+location.hash)}}catch(e){}
+addEventListener('load',function(){setTimeout(function(){var n,S,ok=!PRE&&window.PROK;try{S=sessionStorage;n=+S.prx||0;if(ok)return S.removeItem('prx');if(n<2){S.prx=n+1;return setTimeout(function(){location.reload()},1200*(n+1))}
+if(!window.PROK&&n<3&&!/index\.html$/.test(location.pathname)){S.prx=3;return location.replace('index.html'+location.hash)}}catch(e){}if(ok)return;
 var b=document.createElement('button');b.type='button';b.id='prx';b.textContent='Part of the app didn\u2019t load. Your saved trip is safe. Tap to try again.';b.style.cssText='position:fixed;inset:auto 0 0;z-index:99;min-height:64px;padding:12px 16px calc(12px + env(safe-area-inset-bottom));border:0;background:#ffcc1d;color:#141d1a;font:700 17px Overpass,system-ui,sans-serif';
 b.onclick=function(){try{sessionStorage.removeItem('prx')}catch(e){}location.reload()};document.body.append(b)},50)});
 </script>
@@ -172,5 +172,5 @@ details.fold{margin-top:4px}.sec>summary{display:flex;align-items:center;justify
 <script src="fuel.js?v=12"></script>
 <script src="art.js?v=13"></script>
 <script src="everyday.js?v=2"></script>
-<script src="app2.js?v=1"></script>
+<script src="app2.js?v=2"></script>
 </body></html>
