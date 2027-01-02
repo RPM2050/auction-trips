@@ -1,6 +1,7 @@
 """Pass Runner tests. Runs the real page on saved weather and road reports with the clock frozen. Usage: python3 tests/test_app.py"""
 import sys,copy,re,time
 from h import *
+import h;h.FLAT=True
 ROOT=HERE.parent;H1=3600_000;res=[]
 def ok(n,c,x=''):
     res.append(bool(c));print('PASS' if c else 'FAIL',n,'' if c else x)
@@ -200,10 +201,10 @@ with sync_playwright() as pw:
         if 'I-90' in q[1]:q[3]='Road closed';q[5]=T0//1000-600
     x=al2(d);ok('closed roads show even when that state has sent no notices for 30 hours','Closed right now' in x,x[:900])
     # 8 weather drives the answer
-    d=wx(REAL,ALL,setw(20,90,'Heavy Snow','New snow accumulation of 6 to 10 inches possible.'));p=go(b,ps=[CH],data=d);ready(p);ok('heavy snow everywhere: wait, chains likely',p.evaluate('X.chk().TR.win.v')==2 and 'Chains look likely' in p.inner_text('#tv'));p.context.close()
+    d=wx(REAL,ALL,setw(20,90,'Heavy Snow','New snow accumulation of 6 to 10 inches possible.'));p=go(b,ps=[CH],data=d);ready(p);ok('heavy snow everywhere: wait, chains likely',p.evaluate('X.chk().TR.win.v')==2 and 'Chains look likely' in whole(p,'#tv'));p.context.close()
     dr=copy.deepcopy(REAL);dr['roads']['mt']['roads']=[[a,'dry'] for a,_ in dr['roads']['mt']['roads']]
     d=wx(dr,ALL,setw(50,0,'Sunny'));p=go(b,'#drive',data=d,ls={'at-by2-chehalis':'2027-01-04','at-bh-chehalis':8});settle(p);ok('clear weather: no snow warnings','snow is possible' not in p.inner_text('#s-al').lower());p.context.close()
-    d=wx(dr,['lookout'],setw(36,98,'Rain And Snow'));p=go(b,'#drive',data=d,ls={'at-by2-chehalis':'2027-01-04','at-bh-chehalis':8});settle(p);t=p.inner_text('#s-why')+p.inner_text('#s-al');ok('rain and snow at 36 degrees is never called "no snow"',not re.search(r'No snow is forecast at [^.]*Lookout',t) and 'Snow is in the forecast at Lookout' in t,t);p.context.close()
+    d=wx(dr,['lookout'],setw(36,98,'Rain And Snow'));p=go(b,'#drive',data=d,ls={'at-by2-chehalis':'2027-01-04','at-bh-chehalis':8});settle(p);t=p.inner_text('#s-why')+whole(p,'#s-al');ok('rain and snow at 36 degrees is never called "no snow"',not re.search(r'No snow is forecast at [^.]*Lookout',t) and 'Snow is in the forecast at Lookout' in t,t);p.context.close()
     # 9 missing and old data
     p=go(b,ps=[CH],down=('wx','roads'));p.wait_for_function("()=>document.querySelector('#tv .big')",timeout=90000);t=p.inner_text('#tv');ok('nothing loads: says so and gives no all-clear','didn’t load' in t and 'Looks good' not in t and 'No forecast yet' in t,t[:300]);p.context.close()
     d=copy.deepcopy(REAL)

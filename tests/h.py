@@ -4,6 +4,9 @@ from playwright.sync_api import sync_playwright
 HERE=pathlib.Path(__file__).resolve().parent
 REAL=json.load(open(HERE/'fixtures/real.json'))
 REAL['wx']={re.sub(r'\.0(?=,|$)','',k):v for k,v in REAL['wx'].items()}
+# The older suites read whole screens, so they run with every panel and fold opened. test_compact.py uses the page as people see it.
+FLAT=False
+OPENALL="""addEventListener('DOMContentLoaded',()=>{const s=document.createElement('style');s.textContent='.pan[hidden]{display:block!important}';document.head.append(s);const o=()=>document.querySelectorAll('main details:not([open])').forEach(d=>d.open=true);new MutationObserver(o).observe(document.body,{childList:true,subtree:true});o()})"""
 class Q(http.server.SimpleHTTPRequestHandler):
     def log_message(s,*a):pass
 def serve(root):
@@ -20,6 +23,13 @@ def page(br,root,at=None,data=None,ls=None,w=390,h=844,down=(),hash='#drive',sw=
     p=c.new_page();p.errs=[];p.on('pageerror',lambda e:p.errs.append(str(e)))
     p.clock.install(time=(at or data['at'])/1000);p.clock.resume() if hasattr(p.clock,'resume') else None
     if ls:p.add_init_script('if(!sessionStorage.seeded){sessionStorage.seeded=1;for(const[k,v]of Object.entries(%s))localStorage.setItem(k,JSON.stringify(v))}'%json.dumps(ls))
+    if FLAT:p.add_init_script(OPENALL)
     p.goto(c.base+hash);return p
 def settle(p,ms=6000):
     p.wait_for_function("()=>!document.querySelector('#ans .skel')&&document.querySelector('#ans').children.length>1",timeout=40000);p.wait_for_timeout(ms//2)
+def whole(p,sel):
+    """Everything in part of the page, plus what opens behind each place on its warning list"""
+    t=p.inner_text(sel);L=p.locator(sel+' [data-g]')
+    for i in range(L.count()):
+        L.nth(i).click();p.wait_for_timeout(40);t+='\n'+p.inner_text('#shb .al');p.click('#sheet [data-x]')
+    return t

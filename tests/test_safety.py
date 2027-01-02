@@ -2,6 +2,7 @@
 Most come from the independent test of January 1, 2027. Usage: python3 tests/test_safety.py"""
 import sys,copy,re
 from h import *
+import h;h.FLAT=True
 import h as hh
 ROOT=HERE.parent;res=[];NOW=REAL['at'];S=NOW//1000;PT=(ROOT/'trips/places.js').read_text()
 def ok(n,c,x=''):res.append(bool(c));print('PASS' if c else 'FAIL',n,'' if c else str(x)[:700])
@@ -40,7 +41,7 @@ def go(b,data,ps,tour=None,hash='#trip',**k):
     finally:b.new_context=nc0
     return p
 def done(p,ms=1500):p.wait_for_function("()=>window.X&&X.chk().TR&&!document.querySelector('#tv .skel')",timeout=60000);p.wait_for_timeout(ms+3000)
-TV=lambda p:p.inner_text('#tv .sign')+'\n'+'\n'.join(p.locator('#tv .al li').all_text_contents())
+TV=lambda p:p.inner_text('#tv .sign')+'\n'+whole(p,'#tal') if p.locator('#tal').count() else p.inner_text('#tv .sign')
 def case(b,n,f,want=None,ps=None,tour=None,lvl=1,**k):
     d=clean();f(d);p=go(b,d,ps or[P()],tour,**k);done(p);t=TV(p);r=p.evaluate("()=>{const w=X.chk().TR.win;return w&&[w.v,w.L[0].z.k,w.c]}")
     good=r and r[0]>=lvl and 'Looks good' not in t.split('\n')[0] and(not want or re.search(want,t,re.I));ok(n,good,(r,t));e=p.errs;p.context.close();return t
@@ -108,7 +109,7 @@ with sync_playwright() as pw:
     for i in range(n):
         p.click('[data-leg="0"]')
         if p.locator('[data-alt]').count()<=i:p.click('#sheet [data-x]');continue
-        w=p.locator('[data-alt]').nth(i).locator('strong').inner_text()+' '+p.locator('[data-alt]').nth(i).locator('.bt').inner_text();p.click(f'[data-alt="{i}"]');p.wait_for_timeout(300);g=p.locator('[data-leg="0"] .bt').inner_text().replace('Leave ','')+' '+p.locator('[data-leg="0"] strong').inner_text().split(': ')[1]
+        w=p.locator('[data-alt]').nth(i).locator('strong').inner_text()+' '+p.locator('[data-alt]').nth(i).locator('.bt').inner_text();p.click(f'[data-alt="{i}"]');p.wait_for_timeout(300);g=p.locator('[data-leg="0"] strong + span').inner_text().split(' to ')[0]+' '+p.locator('[data-leg="0"] strong').inner_text().split(': ')[1]
         if w!=g:bad.append((w,g))
     ok(f'M3 every choice offered is the one you get ({n} tried)',n>3 and not bad,bad);p.context.close()
     # M5, M6
